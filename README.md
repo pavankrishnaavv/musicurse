@@ -1,109 +1,111 @@
 # 🎧 MusiCurse
 
 <p align="center">
-  <img src="renderer/public/logo.png" width="140" alt="MusiCurse Logo" />
+  <img src="renderer/public/logo.png" width="160" alt="MusiCurse Logo" />
 </p>
 
 <h3 align="center">Next-Gen Spatial Audiophile Desktop Music Player</h3>
 
 <p align="center">
-  <b>Made with ❤️ for India 🇮🇳</b>
+  <b>Made with ❤️ for India 🇮🇳 by Axonavis</b>
 </p>
 
 <p align="center">
-  <img alt="Release Version" src="https://img.shields.io/badge/version-0.0.1-cyan?style=for-the-badge" />
-  <img alt="License" src="https://img.shields.io/badge/license-MIT-pink?style=for-the-badge" />
-  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-brightgreen?style=for-the-badge" />
+  <img alt="Release Version" src="https://img.shields.io/badge/version-0.0.1-00f0ff?style=for-the-badge" />
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-ff007f?style=for-the-badge" />
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-7000ff?style=for-the-badge" />
 </p>
 
 ---
 
 ## ✨ Overview
 
-**MusiCurse** is a state-of-the-art, high-performance desktop music player meticulously crafted for audiophiles and music lovers. Developed by **Axonavis**, MusiCurse pairs ultra-crisp audio playback with a dynamic, themeable user interface, automatic synchronized lyrics, spatial audio DSP effects, and multi-provider artwork fetching.
-
-Whether you're listening to high-res FLAC files or curated local playlists, MusiCurse delivers a frictionless, immersive listening experience.
+**MusiCurse** is a high-performance, next-generation desktop audio application engineered for music purists, audiophiles, and power users. Designed and built by **Axonavis**, MusiCurse features real-time 3D spatial audio processing, instant synchronized lyrics with pixel-exact scroll centering, 10 dynamic appearance themes, multi-API cover art fetching, and seamless session persistence.
 
 ---
 
-## 🌟 Key Features
+## 🌟 Core Features & Modules
 
-- 🎶 **Lossless Audiophile Audio Engine**: Native support for FLAC, WAV, AAC, MP3, OGG, OPUS, CAF, and M4A audio formats with ultra-low latency.
-- 🎤 **Automatic Synced Lyrics Engine**: Instant automatic lyric fetching powered by **LRCLIB** and **Lyrics.ovh** with real-time mathematical pixel-exact scroll centering.
-- 🎨 **10 Dynamic Appearance Themes**:
-  - *Music Cover* (Audio-reactive ambient glow matching track artwork)
-  - *Cyberpunk Neon*, *Obsidian Glass*, *Emerald Wave*, *Sunset Horizon*, *Neon Pulse*, *Nordic Frost*, and more.
-- 🔊 **3D Spatial Audio & DSP Effects**: Integrated spatial audio engine with room reverb, 3D width expansion, bass enhancement, and dynamic spectrum equalizer.
-- 🖼️ **Multi-API High-Res Artwork Engine**: Seamless online cover art and artist photo fetching via **Lacy Morrow `album-art`**, **MusicBrainz API + Cover Art Archive**, **Deezer 1000x1000 API**, and **iTunes Search**.
-- 📌 **Mini Player & Fullscreen Stage**: Compact floating Mini Player with drag handle & always-on-top mode, plus a distraction-free Fullscreen Immersive Stage.
-- 🔄 **Persistent Session Restoration**: Automatically saves and restores your last played song, seek position, queue, and volume routine on startup—no blank states.
-- 🚀 **Windows Startup Integration**: Smooth background system tray integration with instant window restoration and zero startup glitches.
+### 🎶 Audiophile Audio Engine
+- **Multi-Format Support**: Native low-latency playback of FLAC, WAV, AAC, MP3, OGG, OPUS, CAF, and M4A files.
+- **Lossless Signal Chain**: Pure bit-perfect audio pipeline with high-resolution metadata parsing.
+
+### 🎤 Real-Time Synchronized Lyrics Stage
+- **Automatic Multi-Provider Fetching**: Powered by **LRCLIB** and **Lyrics.ovh**. Automatically loads synced LRC lyrics on song mount.
+- **Pixel-Exact Centering**: Mathematical vertical scroll centering guarantees the active lyric line remains in the exact center of the screen during playback.
+- **Provider Switching**: Users can manually select or switch lyric sources directly from the lyrics panel.
+
+### 🎨 10 Dynamic Appearance Themes
+- **Music Cover Ambient**: Dynamically extracts dominant colors from the current album artwork and projects an audio-reactive ambient blur canvas across the entire application interface.
+- **Pre-Built Themes**: *Cyberpunk Neon*, *Obsidian Glass*, *Emerald Wave*, *Sunset Horizon*, *Neon Pulse*, *Nordic Frost*, and more.
+
+### 🔊 3D Spatial Audio & DSP Engine
+- **Spatial Audio Modal**: Real-time room reverberation, 3D soundstage width expansion, bass enhancement, and dynamic spectrum audio visualizer.
+
+### 🖼️ High-Res Online Cover Art & Artist Photo Engine
+- **Multi-API Pipeline**: Automatically queries **Lacy Morrow `album-art`**, **MusicBrainz API + Cover Art Archive**, **Deezer 1000x1000 API**, and **iTunes API** to retrieve and cache 1000x1000 cover art and artist banner photography.
+
+### 📌 Mini Player & Fullscreen Stage
+- **Floating Mini Player**: Compact floating window with drag handle bar, playback controls, inline lyrics, and always-on-top toggle.
+- **Fullscreen Stage**: Immersive full-screen visual experience with ambient background mesh.
+
+### 🔄 Persistent Session Routine
+- **Last Played Song Routine**: Automatically remembers and restores your exact track, seek position, queue, and volume upon opening MusiCurse—eliminating blank loading screens.
 
 ---
 
-## 📸 Screenshots & Interface Walkthrough
+## 📊 System Architecture
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/playwora/wora/main/renderer/public/github/Home%20Page.png" width="48%" alt="Home Dashboard" />
-  <img src="https://raw.githubusercontent.com/playwora/wora/main/renderer/public/github/Synced%20Lyrics.png" width="48%" alt="Synchronized Lyrics Stage" />
-</p>
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/playwora/wora/main/renderer/public/github/Album%20Page.png" width="48%" alt="Album Library View" />
-  <img src="https://raw.githubusercontent.com/playwora/wora/main/renderer/public/github/Search%20Console.png" width="48%" alt="Instant Command Palette Search" />
-</p>
+```mermaid
+flowchart TD
+    A[MusiCurse App Interface] --> B[Player Engine]
+    B --> C[Howler Audio Pipeline]
+    B --> D[Spatial DSP Audio Engine]
+    B --> E[Synchronized Lyrics Provider Engine]
+    E -->|API 1| F[LRCLIB REST API]
+    E -->|API 2| G[Lyrics.ovh API]
+    A --> H[Multi-API Cover Art Engine]
+    H -->|API 1| I[album-art Library]
+    H -->|API 2| J[MusicBrainz + Cover Art Archive]
+    H -->|API 3| K[Deezer 1000x1000 API]
+    H -->|API 4| L[iTunes Search API]
+    A --> M[BetterSQLite3 Database]
+```
 
 ---
 
-## 📦 Downloads & Releases
+## 📦 Multi-Platform Releases & Downloads
 
-MusiCurse provides native installers and portable binaries across all major operating systems and CPU architectures:
-
-| Operating System | Architectures | Target Formats |
+| Target Platform | Architectures | Formats Available |
 | :--- | :--- | :--- |
-| **Windows** | `x64` (Win64), `ia32` (x86 32-bit), `arm64` (ARM64) | NSIS Installer (`.exe`), Portable (`.zip`) |
+| **Windows** | `x64` (64-bit), `ia32` (32-bit), `arm64` | Universal NSIS Installer (`.exe`), Portable (`.zip`) |
 | **Linux** | `x64`, `arm64` | AppImage, `.deb`, `.rpm`, `.snap` |
 | **macOS** | Intel (`x64`), Apple Silicon (`arm64`), Universal | `.dmg`, `.zip` |
 
-👉 Download the latest installer from the [GitHub Releases Page](https://github.com/pavankrishnaavv/musicurse/releases).
+👉 Download installer packages directly from the [GitHub Releases Page](https://github.com/pavankrishnaavv/musicurse/releases).
 
 ---
 
-## 🛠️ Development & Building from Source
+## 🛠️ Building & Contributing
 
 ### Prerequisites
-- [Node.js](https://nodejs.org/) v18.0.0 or higher
-- [npm](https://www.npmjs.com/) or [yarn](https://yarnpkg.com/)
+- Node.js v18.0.0 or higher
+- npm or yarn
 
-### 1. Clone the Repository
+### Quick Start
 ```bash
+# Clone the repository
 git clone https://github.com/pavankrishnaavv/musicurse.git
 cd musicurse
-```
 
-### 2. Install Dependencies
-```bash
+# Install dependencies
 npm install
-```
 
-### 3. Run in Development Mode
-```bash
+# Run in development mode
 npm run dev
-```
 
-### 4. Build Production Installers
-```bash
-# Build 64-bit Windows Installer (.exe)
+# Build 64-bit Windows installer
 npm run build:win64
-
-# Build All Windows Architectures (x64, ia32, arm64)
-npm run build:win-all
-
-# Build Linux Packages (AppImage, deb, rpm, snap)
-npm run build:linux
-
-# Build macOS Package (dmg, universal)
-npm run build:mac
 ```
 
 ---
@@ -114,9 +116,9 @@ This project is licensed under the [MIT License](LICENSE) — Copyright © 2026 
 
 ---
 
-## 🙏 Acknowledgements & Credits
+## 🙏 Acknowledgements
 
 - **Made with ❤️ for India 🇮🇳 by Axonavis.**
-- Special thanks to the authors and contributors of the open-source [Wora Music Player](https://github.com/playwora/wora) repository for foundational UI design concepts and layout inspiration.
-- Lyrics providers: [LRCLIB](https://lrclib.net) & [Lyrics.ovh](https://lyrics.ovh).
-- Metadata & Cover Art: [MusicBrainz](https://musicbrainz.org), [Cover Art Archive](https://coverartarchive.org), [album-art](https://github.com/lacymorrow/album-art), and [Deezer API](https://developers.deezer.com).
+- Special thanks to the original authors of the [Wora Music Player](https://github.com/playwora/wora) repository for foundational UI design concepts and layout inspiration.
+- Lyrics APIs: [LRCLIB](https://lrclib.net) & [Lyrics.ovh](https://lyrics.ovh).
+- Cover Art & Metadata APIs: [MusicBrainz](https://musicbrainz.org), [Cover Art Archive](https://coverartarchive.org), [album-art](https://github.com/lacymorrow/album-art), and [Deezer API](https://developers.deezer.com).
