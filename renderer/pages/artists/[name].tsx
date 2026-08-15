@@ -82,6 +82,7 @@ export default function ArtistView() {
   const router = useRouter();
   const [artist, setArtist] = useState<Artist | null>(null);
   const [artistInfo, setArtistInfo] = useState<ArtistInfo | null>(null);
+  const [artistPhoto, setArtistPhoto] = useState<string | null>(null);
   const [topTracks, setTopTracks] = useState<TopTrack[]>([]);
   const [similarArtists, setSimilarArtists] = useState<any[]>([]);
   const [libraryArtists, setLibraryArtists] = useState<any[]>([]);
@@ -90,6 +91,17 @@ export default function ArtistView() {
   const [infoLoading, setInfoLoading] = useState(true);
   const { setQueueAndPlay, song } = usePlayer();
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const artistName = router.query.name as string;
+    if (!artistName) return;
+
+    if (typeof window !== "undefined" && window.ipc) {
+      window.ipc.invoke("fetchArtistPhoto", artistName).then((res: string | null) => {
+        if (res) setArtistPhoto(`wora://${res}`);
+      });
+    }
+  }, [router.query.name]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -171,6 +183,7 @@ export default function ArtistView() {
   };
 
   const getArtistImage = () => {
+    if (artistPhoto) return artistPhoto;
     if (artistInfo?.image && Array.isArray(artistInfo.image)) {
       const sizes = ["mega", "extralarge", "large", "medium", "small"];
       for (const size of sizes) {

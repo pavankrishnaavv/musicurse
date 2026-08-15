@@ -1,5 +1,5 @@
 import path from "path";
-import { Menu, Tray, app, dialog, ipcMain, shell } from "electron";
+import { BrowserWindow, Menu, Tray, app, dialog, ipcMain, shell } from "electron";
 import serve from "electron-serve";
 import { createWindow } from "./helpers";
 import { protocol } from "electron";
@@ -31,11 +31,11 @@ import {
   getSongs,
   getAlbumsWithDuration,
 } from "./helpers/db/connectDB";
+import { fetchOnlineAlbumCover, fetchArtistPhoto } from "./helpers/coverArtFetcher";
 import { initDatabase } from "./helpers/db/createDB";
 import { parseFile } from "music-metadata";
 import fs from "fs";
-import { Client } from "@xhayper/discord-rpc";
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { initializeLastFmHandlers } from "./helpers/lastfm-service";
 import * as electronLog from "electron-log";
 
@@ -43,8 +43,24 @@ import * as electronLog from "electron-log";
 electronLog.transports.file.level = "info";
 const logger = electronLog.default;
 
+// Global process error handlers to prevent error dialog popups
+process.on("uncaughtException", (error) => {
+  logger.error("Uncaught exception in main process:", error);
+});
+process.on("unhandledRejection", (reason) => {
+  logger.error("Unhandled rejection in main process:", reason);
+});
+
+// Safe Discord RPC Client Wrapper
+let Client: any = null;
+try {
+  Client = require("@xhayper/discord-rpc").Client;
+} catch (err) {
+  logger.warn("Discord RPC module failed to load:", err);
+}
+
 // Log application startup
-logger.info(`Wora starting up - ${new Date().toISOString()}`);
+logger.info(`MusiCurse starting up - ${new Date().toISOString()}`);
 logger.info(`Node environment: ${process.env.NODE_ENV}`);
 logger.info(`Electron version: ${process.versions.electron}`);
 logger.info(`Chrome version: ${process.versions.chrome}`);
@@ -54,7 +70,7 @@ const isProd = process.env.NODE_ENV === "production";
 
 // Set the app user model id for Windows
 if (process.platform === "win32") {
-  app.setAppUserModelId("com.hiaaryan.wora");
+  app.setAppUserModelId("com.musicurse.app");
 }
 
 if (isProd) {
@@ -75,7 +91,7 @@ const dataCache = {
   lastUpdated: 0,
 };
 
-// @hiaaryan: Initialize Database on Startup with optimized loading
+// Initialize Database on Startup with optimized loading
 const initializeLibrary = async () => {
   try {
     // Initialize SQLite database
@@ -124,7 +140,10 @@ const initializeLibrary = async () => {
   // Initialize Last.fm IPC handlers
   initializeLastFmHandlers();
 
-  // @hiaaryan: Using Depreciated API [Seeking Not Supported with Net]
+  // Custom protocols for local asset loading
+  protocol.registerFileProtocol("musicurse", (request, callback) => {
+    callback({ path: decodeURIComponent(request.url.replace("musicurse://", "")) });
+  });
   protocol.registerFileProtocol("wora", (request, callback) => {
     callback({ path: decodeURIComponent(request.url.replace("wora://", "")) });
   });
@@ -159,6 +178,80 @@ const initializeLibrary = async () => {
     }
   });
 
+  let miniWindow: BrowserWindow | null = null;
+
+  ipcMain.on("openMiniPlayer", async () => {
+    if (miniWindow) {
+      miniWindow.focus();
+      return;
+    }
+
+    miniWindow = createWindow("mini-player", {
+      width: 440,
+      height: 215,
+      frame: false,
+      alwaysOnTop: true,
+      resizable: false,
+      webPreferences: {
+        preload: path.join(__dirname, "preload.js"),
+      },
+    });
+
+    if (isProd) {
+      await miniWindow.loadURL("app://./mini");
+    } else {
+      const port = process.argv[2];
+      await miniWindow.loadURL(`http://localhost:${port}/mini`);
+    }
+
+    miniWindow.on("closed", () => {
+      miniWindow = null;
+    });
+  });
+
+  ipcMain.on("closeMiniPlayer", () => {
+    if (miniWindow) {
+      miniWindow.close();
+      miniWindow = null;
+    }
+  });
+
+  // Bi-directional IPC State & Command Synchronization between Main App & Mini Player
+  ipcMain.on("syncPlayerState", (_, state) => {
+    if (miniWindow && !miniWindow.isDestroyed()) {
+      miniWindow.webContents.send("playerStateUpdate", state);
+    }
+  });
+
+  ipcMain.on("playerCommand", (_, data) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (data && data.cmd === "expandFullscreen") {
+        if (miniWindow && !miniWindow.isDestroyed()) {
+          miniWindow.close();
+          miniWindow = null;
+        }
+        if (mainWindow.isMinimized()) {
+          mainWindow.restore();
+        }
+        mainWindow.focus();
+        mainWindow.setFullScreen(true);
+      }
+      mainWindow.webContents.send("playerCommand", data);
+    }
+  });
+
+  ipcMain.on("setFullscreenState", (_, isFull) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setFullScreen(!!isFull);
+    }
+  });
+
+  ipcMain.on("requestPlayerState", () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("requestPlayerState");
+    }
+  });
+
   if (settings) {
     if (isProd) {
       await mainWindow.loadURL("app://./home");
@@ -176,14 +269,23 @@ const initializeLibrary = async () => {
   }
 })();
 
-// @hiaaryan: Initialize Discord RPC
-const client = new Client({
-  clientId: "1243707416588320800",
-});
+// Initialize Discord RPC safely
+let client: any = null;
+if (Client) {
+  try {
+    client = new Client({
+      clientId: "1243707416588320800",
+    });
+  } catch (err) {
+    logger.warn("Discord RPC client failed to instantiate:", err);
+  }
+}
 
 ipcMain.on(
   "set-rpc-state",
   async (_, { details, state, seek, duration, cover }) => {
+    if (!client) return;
+
     let startTimestamp, endTimestamp;
 
     if (duration && seek) {
@@ -201,19 +303,19 @@ ipcMain.on(
       startTimestamp: startTimestamp,
       endTimestamp: endTimestamp,
       buttons: [
-        { label: "Support Project", url: "https://github.com/playwora/wora" },
+        { label: "MusiCurse Player", url: "https://github.com" },
       ],
     };
 
-    if (!client.isConnected) {
+    if (client && !client.isConnected) {
       try {
         await client.login();
       } catch (error) {
-        console.error("Error logging into Discord:", error);
+        // Silent catch if Discord isn't open
       }
     }
 
-    if (client.isConnected) {
+    if (client && client.isConnected) {
       client.user.setActivity(setActivity);
     }
   },
@@ -244,40 +346,48 @@ ipcMain.handle("scanLibrary", async () => {
   return diag;
 });
 
-// @hiaaryan: Set Tray for Wora
-let tray = null;
+// Set System Tray for MusiCurse
+let tray: Tray | null = null;
 app.whenReady().then(() => {
   const trayIconPath = !isProd
-    ? path.join(__dirname, `../renderer/public/assets/TrayTemplate.png`)
-    : path.join(__dirname, `../app/assets/TrayTemplate.png`);
-  tray = new Tray(trayIconPath);
-  const contextMenu = Menu.buildFromTemplate([
-    { label: "About", type: "normal", role: "about" },
-    { type: "separator" },
-    {
-      label: "GitHub",
-      type: "normal",
-      click: () => {
-        shell.openExternal("https://github.com/playwora/wora");
+    ? path.join(__dirname, "../renderer/public/logo.png")
+    : path.join(__dirname, "../app/logo.png");
+
+  try {
+    tray = new Tray(trayIconPath);
+    const contextMenu = Menu.buildFromTemplate([
+      {
+        label: "Open MusiCurse",
+        type: "normal",
+        click: () => {
+          if (mainWindow) {
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            mainWindow.show();
+            mainWindow.focus();
+          }
+        },
       },
-    },
-    {
-      label: "Discord",
-      type: "normal",
-      click: () => {
-        shell.openExternal("https://discord.gg/CrAbAYMGCe");
+      { type: "separator" },
+      {
+        label: "Quit MusiCurse",
+        type: "normal",
+        click: () => {
+          app.quit();
+        },
       },
-    },
-    { type: "separator" },
-    {
-      label: "Quit",
-      type: "normal",
-      role: "quit",
-      accelerator: "Cmd+Q",
-    },
-  ]);
-  tray.setToolTip("Wora");
-  tray.setContextMenu(contextMenu);
+    ]);
+    tray.setToolTip("MusiCurse - Audiophile Music Player");
+    tray.setContextMenu(contextMenu);
+    tray.on("double-click", () => {
+      if (mainWindow) {
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.show();
+        mainWindow.focus();
+      }
+    });
+  } catch (err) {
+    logger.warn("Tray initialization skipped:", err);
+  }
 });
 
 // Use cached data when available for frequently accessed endpoints
@@ -400,6 +510,14 @@ ipcMain.handle("removeSongFromPlaylist", async (_, data: any) => {
   return remove;
 });
 
+ipcMain.handle("fetchOnlineAlbumCover", async (_, { albumName, artistName }: { albumName: string; artistName: string }) => {
+  return fetchOnlineAlbumCover(albumName, artistName);
+});
+
+ipcMain.handle("fetchArtistPhoto", async (_, artistName: string) => {
+  return fetchArtistPhoto(artistName);
+});
+
 ipcMain.handle("getSettings", async () => {
   const settings = await getSettings();
   return settings;
@@ -409,6 +527,37 @@ ipcMain.handle("updateSettings", async (_, data: any) => {
   const settings = await updateSettings(data);
   mainWindow.webContents.send("confirmSettingsUpdate", settings);
   return settings;
+});
+
+ipcMain.handle("getAutoLaunch", async () => {
+  try {
+    const settings = app.getLoginItemSettings();
+    return settings.openAtLogin;
+  } catch (err) {
+    return false;
+  }
+});
+
+ipcMain.handle("setAutoLaunch", async (_, enabled: boolean) => {
+  try {
+    if (app.isPackaged) {
+      app.setLoginItemSettings({
+        openAtLogin: enabled,
+        openAsHidden: false,
+      });
+    } else {
+      app.setLoginItemSettings({
+        openAtLogin: enabled,
+        openAsHidden: false,
+        path: process.execPath,
+        args: [path.resolve(__dirname, "..")],
+      });
+    }
+    return app.getLoginItemSettings().openAtLogin;
+  } catch (err) {
+    console.error("Error setting login item settings:", err);
+    return false;
+  }
 });
 
 ipcMain.handle("uploadProfilePicture", async (_, file) => {

@@ -6,7 +6,6 @@ import React, {
   ReactNode,
   useEffect,
   useCallback,
-  useMemo,
 } from "react";
 
 export interface Song {
@@ -62,7 +61,6 @@ const initialPlayerState: PlayerState = {
   isPlaying: false,
 };
 
-// Helper to safely access localStorage (only in browser)
 const getStorageItem = (key: string): string | null => {
   if (typeof window !== "undefined") {
     return localStorage.getItem(key);
@@ -78,10 +76,8 @@ const setStorageItem = (key: string, value: string): void => {
 
 const PlayerContext = createContext<PlayerContextType | undefined>(undefined);
 
-// Cache for song lookups to avoid repeated array searches
 const songCache = new Map<number, Song>();
 
-// Helper function to efficiently find song index by ID
 function findSongIndexById(songs: Song[], id: number): number {
   for (let i = 0; i < songs.length; i++) {
     if (songs[i].id === id) return i;
@@ -91,32 +87,54 @@ function findSongIndexById(songs: Song[], id: number): number {
 
 export const PlayerProvider = ({ children }: { children: ReactNode }) => {
   const [playerState, setPlayerState] = useState<PlayerState>(() => {
-    // Initialize state with stored preferences - wrapped in a function for lazy initial state
     const savedRepeat = getStorageItem("repeat");
     const savedShuffle = getStorageItem("shuffle");
+    const savedSong = getStorageItem("musicurse_last_song");
+    const savedQueue = getStorageItem("musicurse_last_queue");
+    const savedIndex = getStorageItem("musicurse_last_index");
+
+    let restoredSong: Song | null = null;
+    let restoredQueue: Song[] = [];
+    let restoredIndex = 0;
+
+    try {
+      if (savedSong) restoredSong = JSON.parse(savedSong);
+      if (savedQueue) restoredQueue = JSON.parse(savedQueue);
+      if (savedIndex) restoredIndex = parseInt(savedIndex, 10) || 0;
+    } catch (e) {
+      // Fallback
+    }
 
     return {
       ...initialPlayerState,
       repeat: savedRepeat ? JSON.parse(savedRepeat) : false,
       shuffle: savedShuffle ? JSON.parse(savedShuffle) : false,
+      song: restoredSong,
+      queue: restoredQueue,
+      originalQueue: restoredQueue,
+      currentIndex: restoredIndex,
+      isPlaying: false,
     };
   });
 
-  // Save preferences when they change but batch the saves to reduce writes
+  // Save preferences and last playing song state when changed
   useEffect(() => {
-    // Only run in browser environment
     if (typeof window === "undefined") return;
 
     const savePreferences = () => {
       setStorageItem("repeat", JSON.stringify(playerState.repeat));
       setStorageItem("shuffle", JSON.stringify(playerState.shuffle));
+      if (playerState.song) {
+        setStorageItem("musicurse_last_song", JSON.stringify(playerState.song));
+        setStorageItem("musicurse_last_queue", JSON.stringify(playerState.queue));
+        setStorageItem("musicurse_last_index", playerState.currentIndex.toString());
+      }
     };
 
     const timeoutId = setTimeout(savePreferences, 300);
     return () => clearTimeout(timeoutId);
-  }, [playerState.repeat, playerState.shuffle]);
+  }, [playerState.repeat, playerState.shuffle, playerState.song, playerState.queue, playerState.currentIndex]);
 
-  // Clear song cache when component unmounts
   useEffect(() => {
     return () => {
       songCache.clear();
@@ -125,14 +143,11 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
 
   const setQueueAndPlay = useCallback(
     (songs: Song[], startIndex: number = 0, shuffle: boolean = false) => {
-      // Update cache with new songs for faster lookups
       songs.forEach((song) => {
         songCache.set(song.id, song);
       });
 
-      // Ensure all songs have proper album data with covers preserved
       const processedSongs = songs.map((song) => {
-        // Make sure album is defined
         const album = song.album || {
           id: null,
           name: "Unknown Album",
@@ -144,7 +159,6 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
           ...song,
           album: {
             ...album,
-            // Ensure cover path is properly formatted
             cover: album.cover || null,
           },
         };
@@ -155,14 +169,15 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
         shuffledQueue = shuffleArray([...processedSongs]);
       }
 
-      setPlayerState({
-        ...initialPlayerState,
+      setPlayerState((prev) => ({
+        ...prev,
         queue: shuffledQueue,
         originalQueue: processedSongs,
         currentIndex: startIndex,
         song: shuffledQueue[startIndex],
         shuffle,
-      });
+        isPlaying: true,
+      }));
     },
     [],
   );
@@ -172,45 +187,47 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
       const { currentIndex, queue, repeat, history } = prevState;
 
       if (repeat) {
-        // Just replay current song without state change
         return { ...prevState };
       } else {
         const nextIndex = currentIndex + 1;
         if (nextIndex < queue.length) {
-          // Add current song to history and move to next
           return {
             ...prevState,
             currentIndex: nextIndex,
-            history:
-              currentIndex >= 0 && queue[currentIndex]
-                ? [...history, queue[currentIndex]]
-                : history,
             song: queue[nextIndex],
+            history: [...history, queue[currentIndex]],
+            isPlaying: true,
           };
+        } else {
+          return { ...prevState, isPlaying: false };
         }
-        return prevState; // No more songs in queue
       }
     });
   }, []);
 
   const previousSong = useCallback(() => {
     setPlayerState((prevState) => {
-      const { queue, repeat, history } = prevState;
+      const { currentIndex, queue, history } = prevState;
 
-      if (repeat) {
-        // Just replay current song without state change
-        return { ...prevState };
-      } else if (history.length > 0) {
-        // Get last song from history
-        const previous = history[history.length - 1];
-        // Find index efficiently using ID instead of indexOf (which is O(n))
-        const prevIndex = findSongIndexById(queue, previous.id);
+      if (history.length > 0) {
+        const lastSong = history[history.length - 1];
+        const newHistory = history.slice(0, -1);
+        const lastIndex = findSongIndexById(queue, lastSong.id);
 
         return {
           ...prevState,
-          history: history.slice(0, -1),
-          song: previous,
-          currentIndex: prevIndex >= 0 ? prevIndex : prevState.currentIndex,
+          currentIndex: lastIndex !== -1 ? lastIndex : Math.max(0, currentIndex - 1),
+          song: lastSong,
+          history: newHistory,
+          isPlaying: true,
+        };
+      } else if (currentIndex > 0) {
+        const prevIndex = currentIndex - 1;
+        return {
+          ...prevState,
+          currentIndex: prevIndex,
+          song: queue[prevIndex],
+          isPlaying: true,
         };
       }
       return prevState;
@@ -218,217 +235,158 @@ export const PlayerProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const toggleRepeat = useCallback(() => {
-    setPlayerState((prevState) => ({
-      ...prevState,
-      repeat: !prevState.repeat,
-      // Disable shuffle if turning on repeat
-      shuffle: !prevState.repeat ? false : prevState.shuffle,
+    setPlayerState((prev) => ({
+      ...prev,
+      repeat: !prev.repeat,
     }));
   }, []);
 
   const toggleShuffle = useCallback(() => {
-    setPlayerState((prevState) => {
-      const newShuffle = !prevState.shuffle;
-      const currentSong = prevState.song;
-
-      if (!currentSong) return prevState;
-
-      let newQueue;
-      let newIndex;
+    setPlayerState((prev) => {
+      const newShuffle = !prev.shuffle;
 
       if (newShuffle) {
-        // Create a new shuffled queue but keep current song as first
-        const otherSongs = prevState.originalQueue.filter(
-          (song) => song.id !== currentSong.id,
+        const currentSong = prev.song;
+        const remainingSongs = prev.originalQueue.filter(
+          (s) => s.id !== currentSong?.id,
         );
+        const shuffledQueue = currentSong
+          ? [currentSong, ...shuffleArray(remainingSongs)]
+          : shuffleArray([...prev.originalQueue]);
 
-        // Ensure all songs have complete album data including cover paths
-        const songWithCompleteData = {
-          ...currentSong,
-          album: {
-            ...currentSong.album,
-            cover: currentSong.album?.cover || null,
-          },
+        return {
+          ...prev,
+          shuffle: true,
+          queue: shuffledQueue,
+          currentIndex: 0,
         };
-
-        // Make sure each shuffled song has its complete album data
-        const shuffledOtherSongs = shuffleArray([...otherSongs]).map(
-          (song) => ({
-            ...song,
-            album: {
-              ...song.album,
-              cover: song.album?.cover || null,
-            },
-          }),
-        );
-
-        newQueue = [songWithCompleteData, ...shuffledOtherSongs];
-        newIndex = 0; // Current song is now first
       } else {
-        // Restore original queue with complete album data
-        newQueue = prevState.originalQueue.map((song) => ({
-          ...song,
-          album: {
-            ...song.album,
-            cover: song.album?.cover || null,
-          },
-        }));
+        const currentSong = prev.song;
+        const originalIndex = currentSong
+          ? findSongIndexById(prev.originalQueue, currentSong.id)
+          : 0;
 
-        // Find index efficiently using ID
-        newIndex = findSongIndexById(newQueue, currentSong.id);
-        if (newIndex < 0) newIndex = 0;
+        return {
+          ...prev,
+          shuffle: false,
+          queue: prev.originalQueue,
+          currentIndex: originalIndex !== -1 ? originalIndex : 0,
+        };
       }
-
-      return {
-        ...prevState,
-        shuffle: newShuffle,
-        queue: newQueue,
-        currentIndex: newIndex,
-        // Disable repeat if enabling shuffle
-        repeat: newShuffle ? false : prevState.repeat,
-      };
     });
   }, []);
 
-  const playNext = useCallback((song: Song) => {
-    // Add to cache for faster lookups
-    songCache.set(song.id, song);
-
-    // Ensure song has complete album data
-    const songWithCompleteData = {
+  const setSong = useCallback((song: Song) => {
+    const processedSong = {
       ...song,
       album: {
-        ...song.album,
+        ...(song.album || {
+          id: null,
+          name: "Unknown Album",
+          artist: "Unknown Artist",
+          cover: null,
+        }),
         cover: song.album?.cover || null,
       },
     };
 
-    setPlayerState((prevState) => {
-      const { currentIndex, queue, originalQueue } = prevState;
-      const insertIndex = currentIndex + 1;
+    songCache.set(song.id, processedSong);
 
-      // Insert efficiently without creating unnecessary copies
-      const newQueue = [
-        ...queue.slice(0, insertIndex),
-        songWithCompleteData,
-        ...queue.slice(insertIndex),
-      ];
+    setPlayerState((prev) => ({
+      ...prev,
+      song: processedSong,
+      isPlaying: true,
+    }));
+  }, []);
 
-      const originalInsertIndex =
-        findSongIndexById(
-          originalQueue,
-          currentIndex >= 0 && currentIndex < queue.length
-            ? queue[currentIndex].id
-            : -1,
-        ) + 1;
+  const playNext = useCallback((song: Song) => {
+    const processedSong = {
+      ...song,
+      album: {
+        ...(song.album || {
+          id: null,
+          name: "Unknown Album",
+          artist: "Unknown Artist",
+          cover: null,
+        }),
+        cover: song.album?.cover || null,
+      },
+    };
 
-      const newOriginalQueue = [
-        ...originalQueue.slice(0, originalInsertIndex),
-        songWithCompleteData,
-        ...originalQueue.slice(originalInsertIndex),
-      ];
+    setPlayerState((prev) => {
+      const newQueue = [...prev.queue];
+      newQueue.splice(prev.currentIndex + 1, 0, processedSong);
 
       return {
-        ...prevState,
+        ...prev,
         queue: newQueue,
-        originalQueue: newOriginalQueue,
       };
     });
   }, []);
 
   const addToQueue = useCallback((song: Song) => {
-    // Add to cache for faster lookups
-    songCache.set(song.id, song);
-
-    // Ensure song has complete album data
-    const songWithCompleteData = {
+    const processedSong = {
       ...song,
       album: {
-        ...song.album,
+        ...(song.album || {
+          id: null,
+          name: "Unknown Album",
+          artist: "Unknown Artist",
+          cover: null,
+        }),
         cover: song.album?.cover || null,
       },
     };
 
-    setPlayerState((prevState) => ({
-      ...prevState,
-      queue: [...prevState.queue, songWithCompleteData],
-      originalQueue: [...prevState.originalQueue, songWithCompleteData],
+    setPlayerState((prev) => ({
+      ...prev,
+      queue: [...prev.queue, processedSong],
     }));
   }, []);
 
   const jumpToSong = useCallback((songIndex: number) => {
-    setPlayerState((prevState) => {
-      const { queue, currentIndex, song: currentSong, history } = prevState;
-
-      if (songIndex < 0 || songIndex >= queue.length) {
-        return prevState; // Invalid index
+    setPlayerState((prev) => {
+      if (songIndex >= 0 && songIndex < prev.queue.length) {
+        return {
+          ...prev,
+          currentIndex: songIndex,
+          song: prev.queue[songIndex],
+          isPlaying: true,
+        };
       }
-
-      // Add current song to history if we have one and we're jumping to a different song
-      const newHistory = currentSong && currentIndex !== songIndex
-        ? [...history, currentSong]
-        : history;
-
-      return {
-        ...prevState,
-        currentIndex: songIndex,
-        song: queue[songIndex],
-        history: newHistory,
-      };
+      return prev;
     });
   }, []);
 
-  // Memoize context value to prevent unnecessary re-renders
-  const contextValue = useMemo<PlayerContextType>(
-    () => ({
-      ...playerState,
-      setSong: (song: Song) => {
-        songCache.set(song.id, song);
-
-        // Ensure song has complete album data
-        const songWithCompleteData = {
-          ...song,
-          album: {
-            ...song.album,
-            cover: song.album?.cover || null,
-          },
-        };
-
-        setPlayerState((prev) => ({ ...prev, song: songWithCompleteData }));
-      },
-      setQueueAndPlay,
-      nextSong,
-      previousSong,
-      toggleRepeat,
-      toggleShuffle,
-      playNext,
-      addToQueue,
-      jumpToSong,
-      setIsPlaying: (isPlaying: boolean) => {
-        setPlayerState((prev) => ({ ...prev, isPlaying }));
-      },
-    }),
-    [
-      playerState,
-      setQueueAndPlay,
-      nextSong,
-      previousSong,
-      toggleRepeat,
-      toggleShuffle,
-      playNext,
-      addToQueue,
-      jumpToSong,
-    ],
-  );
+  const setIsPlaying = useCallback((isPlaying: boolean) => {
+    setPlayerState((prev) => ({
+      ...prev,
+      isPlaying,
+    }));
+  }, []);
 
   return (
-    <PlayerContext.Provider value={contextValue}>
+    <PlayerContext.Provider
+      value={{
+        ...playerState,
+        setSong,
+        setQueueAndPlay,
+        nextSong,
+        previousSong,
+        toggleRepeat,
+        toggleShuffle,
+        playNext,
+        addToQueue,
+        jumpToSong,
+        setIsPlaying,
+      }}
+    >
       {children}
     </PlayerContext.Provider>
   );
 };
 
-export const usePlayer = (): PlayerContextType => {
+export const usePlayer = () => {
   const context = useContext(PlayerContext);
   if (!context) {
     throw new Error("usePlayer must be used within a PlayerProvider");

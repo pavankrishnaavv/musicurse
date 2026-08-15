@@ -13,209 +13,202 @@ export interface LyricLine {
   text: string;
 }
 
+export type LyricsProviderId = "lrclib" | "ovh";
+
+export interface LyricsProviderOption {
+  id: LyricsProviderId;
+  name: string;
+  badge: string;
+}
+
+export const LYRICS_PROVIDERS: LyricsProviderOption[] = [
+  { id: "lrclib", name: "LRCLIB Open Database", badge: "Synced LRC" },
+  { id: "ovh", name: "Lyrics.ovh Free API", badge: "Plain Lyrics" },
+];
+
 export const convertTime = (seconds: number) => {
   if (!seconds) return "--:--";
 
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  const secs = Math.floor(seconds % 60)
-    .toString()
-    .padStart(2, "0");
+  const remainingSeconds = Math.floor(seconds % 60);
 
   if (hours > 0) {
-    return `${hours}:${minutes.toString().padStart(2, "0")}:${secs}`;
+    return `${hours}:${minutes < 10 ? "0" : ""}${minutes}:${remainingSeconds < 10 ? "0" : ""}${remainingSeconds}`;
   }
-  return `${minutes}:${secs}`;
+
+  return `${minutes}:${remainingSeconds < 10 ? "0" : ""}${remainingSeconds}`;
 };
 
-async function fetchCover(artist: string, album: string) {
-  const queryTerms = [
-    !artist || artist === "Various Artist"
-      ? ""
-      : `artist:"${artist.replace(/"/g, '\\"')}"`,
-    !album || album === "Unknown Album" || album === ""
-      ? ""
-      : `release:"${album.replace(/"/g, '\\"')}"`,
-  ];
+export const shuffleArray = <T>(array: T[]): T[] => {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+};
 
-  const query = queryTerms.join(" ").trim();
+export const isSyncedLyrics = (lyrics: string | null | undefined): boolean => {
+  if (!lyrics) return false;
+  return /\[\d{2}:\d{2}(?:\.\d{2,3})?\]/.test(lyrics);
+};
 
-  try {
-    const response = await axios.get("https://musicbrainz.org/ws/2/release", {
-      params: {
-        fmt: "json",
-        limit: "3",
-        query,
-      },
+export const updateDiscordState = (
+  songName?: string,
+  artistName?: string,
+  isPlaying?: boolean,
+  duration?: number,
+  seekPosition?: number
+) => {
+  if (typeof window !== "undefined" && window.ipc) {
+    window.ipc.send("updateDiscordRPC", {
+      songName,
+      artistName,
+      isPlaying,
+      duration,
+      seekPosition,
     });
-
-    for (const release of response.data.releases) {
-      const coverUrl = `https://coverartarchive.org/release/${release.id}/front-250`;
-
-      try {
-        const headResponse = await axios.head(coverUrl);
-        if (headResponse.status >= 200 && headResponse.status < 300) {
-          return coverUrl;
-        }
-      } catch {
-        continue;
-      }
-    }
-    return "logo";
-  } catch {
-    return "logo";
-  }
-}
-
-export const fetchLyrics = async (query: string, duration: number) => {
-  try {
-    const response = await axios.get("https://lrclib.net/api/search", {
-      params: { q: query },
-    });
-
-    const songs = response.data;
-
-    const matchedSongs = songs.filter(
-      (song: any) =>
-        Math.abs(song.duration - duration) <= 5 &&
-        (song.syncedLyrics !== null || song.plainLyrics !== null),
-    );
-
-    if (matchedSongs.length === 0) {
-      return null;
-    }
-
-    matchedSongs.sort((a: any, b: any) => {
-      if (a.syncedLyrics && !b.syncedLyrics) {
-        return -1;
-      } else if (!a.syncedLyrics && b.syncedLyrics) {
-        return 1;
-      } else {
-        return 0;
-      }
-    });
-
-    if (matchedSongs[0].syncedLyrics) {
-      return matchedSongs[0].syncedLyrics;
-    } else if (matchedSongs[0].plainLyrics) {
-      return matchedSongs[0].plainLyrics;
-    }
-  } catch (error) {
-    return null;
   }
 };
 
-export const parseLyrics = (lyrics: string): LyricLine[] => {
-  return lyrics
-    .split("\n")
-    .filter((line) => line.trim() !== "")
-    .map((line) => {
-      const match = line.match(/^\[(\d{2}):(\d{2}\.\d{2})\] (.*)$/);
-      if (match) {
-        const minutes = parseInt(match[1], 10);
-        const seconds = parseFloat(match[2]);
-        const time = minutes * 60 + seconds - 1;
-        let text = match[3].trim();
-        if (text === "") {
-          text = "...";
-        }
-        return { time, text };
-      }
-      return null;
-    })
-    .filter((line) => line !== null) as LyricLine[];
-};
-
-export const isSyncedLyrics = (lyrics: string): boolean => {
-  return /\[\d{2}:\d{2}\.\d{2}\]/.test(lyrics);
-};
-
-export const fetchMetadata = async (
-  file: string,
-): Promise<MetadataResponse> => {
-  let metadata: IAudioMetadata | null;
-  let favourite: boolean;
-
-  if (file) {
-    await window.ipc
-      .invoke("getSongMetadata", file)
-      .then((response) => {
-        metadata = response.metadata;
-        favourite = response.favourite;
-      })
-      .catch((error) => {
-        console.log("Error fetching metadata:", error.message);
-      });
-  } else {
-    metadata = null;
-    favourite = false;
-  }
-
-  return { metadata, favourite };
-};
-
-interface DiscordState {
-  details: string;
-  state?: string;
-  timestamp?: boolean;
-}
-
-const defaultState: DiscordState = {
-  details: "Idle...",
-  timestamp: true,
-};
-
-export const updateDiscordState = async (seek: number, song: Song) => {
-  if (!song) return;
-
-  const details = song.name;
-  const state = song.artist.split(/[,&(]/)[0].trim();
-  const duration = song.duration;
-
-  const cover = await fetchCover(song.album.artist, song.album.name);
-
-  window.ipc.send("set-rpc-state", { details, state, seek, duration, cover });
-};
-
-export const resetDiscordState = (): void => {
-  window.ipc.send("set-rpc-state", defaultState);
-};
-
-export const useAudioMetadata = (file: string) => {
+export const useAudioMetadata = (filePath: string) => {
   const [metadata, setMetadata] = useState<IAudioMetadata | null>(null);
-  const [lyrics, setLyrics] = useState<string | null>(null);
-  const [favourite, setFavourite] = useState<boolean>(false);
+  const [isFavourite, setIsFavourite] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const getData = async () => {
-      try {
-        const response = await fetchMetadata(file);
-        setMetadata(response.metadata);
-        if (response.metadata) {
-          const fetchedLyrics = await fetchLyrics(
-            `${response.metadata.common.title} ${response.metadata.common.artist}`,
-            response.metadata.format.duration,
-          );
+    if (!filePath) {
+      setLoading(false);
+      return;
+    }
 
-          setLyrics(fetchedLyrics);
-        }
-        setFavourite(response.favourite);
-      } catch (error) {
-        console.error("Failed to fetch metadata: ", error.message);
-      }
-    };
+    setLoading(true);
+    window.ipc
+      .invoke("getSongMetadata", filePath)
+      .then((data: MetadataResponse) => {
+        setMetadata(data.metadata);
+        setIsFavourite(data.favourite);
+        setLoading(false);
+      })
+      .catch((error) => {
+        console.error("Error fetching metadata:", error);
+        setLoading(false);
+      });
+  }, [filePath]);
 
-    getData();
-  }, [file]);
-
-  return { metadata, lyrics, favourite };
+  return { metadata, isFavourite, favourite: isFavourite, lyrics: null, loading, setIsFavourite };
 };
 
-export const shuffleArray = (array: any[]): any[] => {
-  const newArray = array.slice();
-  for (let i = newArray.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+export const cleanTrackName = (name: string) => {
+  if (!name) return "";
+  return name
+    .replace(/\s*[\(\[\{].*?(remaster|deluxe|version|live|feat|ft\.|edition|bonus|official).*?[\)\]\}]/gi, "")
+    .replace(/\s*-\s*(remaster|deluxe|live|feat|ft\.).*/gi, "")
+    .trim();
+};
+
+export const cleanArtistName = (artist: string) => {
+  if (!artist) return "";
+  return artist.split(/[,&/]/)[0].replace(/\s*feat\..*/gi, "").trim();
+};
+
+const fetchLrclibLyrics = async (cleanTrack: string, cleanArtist: string, albumName?: string, duration?: number) => {
+  try {
+    const getRes = await axios.get("https://lrclib.net/api/get", {
+      params: {
+        track_name: cleanTrack,
+        artist_name: cleanArtist,
+        album_name: albumName ? cleanTrackName(albumName) : undefined,
+        duration: duration ? Math.round(duration) : undefined,
+      },
+    });
+    if (getRes.data) {
+      if (getRes.data.syncedLyrics) return getRes.data.syncedLyrics;
+      if (getRes.data.plainLyrics) return getRes.data.plainLyrics;
+    }
+  } catch (err) {
+    // Search fallback
   }
-  return newArray;
+
+  try {
+    const response = await axios.get("https://lrclib.net/api/search", {
+      params: { q: `${cleanTrack} ${cleanArtist}` },
+    });
+    const songs = response.data;
+    if (Array.isArray(songs) && songs.length > 0) {
+      return songs[0].syncedLyrics || songs[0].plainLyrics || null;
+    }
+  } catch (e) {
+    return null;
+  }
+  return null;
+};
+
+const fetchOvhLyrics = async (cleanTrack: string, cleanArtist: string) => {
+  try {
+    const res = await axios.get(`https://api.lyrics.ovh/v1/${encodeURIComponent(cleanArtist)}/${encodeURIComponent(cleanTrack)}`);
+    if (res.data && res.data.lyrics) {
+      return res.data.lyrics;
+    }
+  } catch (e) {
+    return null;
+  }
+  return null;
+};
+
+export const fetchLyrics = async (
+  query: string,
+  duration: number,
+  artistName?: string,
+  trackName?: string,
+  albumName?: string,
+  providerId: LyricsProviderId = "lrclib"
+) => {
+  const cleanTrack = trackName ? cleanTrackName(trackName) : query;
+  const cleanArtist = artistName ? cleanArtistName(artistName) : "";
+
+  if (providerId === "ovh") {
+    return await fetchOvhLyrics(cleanTrack, cleanArtist);
+  }
+
+  // Default: LRCLIB Open Database
+  return await fetchLrclibLyrics(cleanTrack, cleanArtist, albumName, duration);
+};
+
+export const parseLyrics = (lyrics: string, songDuration: number): LyricLine[] => {
+  if (!lyrics) return [];
+
+  const lines = lyrics.split("\n");
+  const timeRegex = /\[(\d{2}):(\d{2})(?:\.(\d{2,3}))?\]/;
+  const parsedLyrics: LyricLine[] = [];
+
+  for (const line of lines) {
+    const match = timeRegex.exec(line);
+
+    if (match) {
+      const minutes = parseInt(match[1], 10);
+      const seconds = parseInt(match[2], 10);
+      const milliseconds = match[3] ? parseInt(match[3].padEnd(3, "0"), 10) : 0;
+      const time = minutes * 60 + seconds + milliseconds / 1000;
+      const text = line.replace(timeRegex, "").trim();
+
+      if (text) {
+        parsedLyrics.push({ time, text });
+      }
+    } else if (line.trim()) {
+      parsedLyrics.push({ time: 0, text: line.trim() });
+    }
+  }
+
+  parsedLyrics.sort((a, b) => a.time - b.time);
+
+  if (parsedLyrics.length > 0 && parsedLyrics[0].time === 0 && parsedLyrics.length > 1) {
+    const interval = songDuration / parsedLyrics.length;
+    parsedLyrics.forEach((lyric, index) => {
+      lyric.time = index * interval;
+    });
+  }
+
+  return parsedLyrics;
 };

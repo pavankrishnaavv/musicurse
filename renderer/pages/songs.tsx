@@ -23,25 +23,20 @@ import songCache from "@/lib/songCache";
 import { useRouter } from "next/router";
 
 export default function AllSongs() {
-  const [songs, setSongs] = useState(songCache.getAllSongs());
-  const [filteredSongs, setFilteredSongs] = useState(
-    songCache.getFilteredSongs(),
-  );
+  const [mounted, setMounted] = useState(false);
+  const [songs, setSongs] = useState<any[]>([]);
+  const [filteredSongs, setFilteredSongs] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
-  const [page, setPage] = useState(songCache.getPage());
-  const [hasMore, setHasMore] = useState(songCache.hasMore());
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
   
   // Use scroll restoration hook for ScrollArea
   useScrollAreaRestoration('songs');
 
-  // Get sort settings from cache
-  const cachedSortSettings = songCache.getSortSettings();
-  const [sortBy, setSortBy] = useState(cachedSortSettings.sortBy);
-  const [sortOrder, setSortOrder] = useState(cachedSortSettings.sortOrder);
-
-  // Get last search query from cache
-  const [searchTerm, setSearchTerm] = useState(songCache.getLastSearchQuery());
+  const [sortBy, setSortBy] = useState("name");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+  const [searchTerm, setSearchTerm] = useState("");
 
   const { setQueueAndPlay } = usePlayer();
   const searchTimeout = useRef<NodeJS.Timeout | null>(null);
@@ -50,6 +45,18 @@ export default function AllSongs() {
   // Add ref to Songs component
   const songsListRef = useRef<{ scrollToTop: () => void }>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setMounted(true);
+    setSongs(songCache.getAllSongs());
+    setFilteredSongs(songCache.getFilteredSongs());
+    setPage(songCache.getPage());
+    setHasMore(songCache.hasMore());
+    const cachedSortSettings = songCache.getSortSettings();
+    setSortBy(cachedSortSettings.sortBy);
+    setSortOrder(cachedSortSettings.sortOrder as "asc" | "desc");
+    setSearchTerm(songCache.getLastSearchQuery());
+  }, []);
 
   
   useEffect(() => {

@@ -27,22 +27,17 @@ function Actions() {
   return (
     <div className="drag absolute top-0 z-50 flex h-11 w-full items-center justify-end px-8 py-2.5">
       <div className="relative flex h-full w-full items-center justify-center">
-        <div className="flex h-full items-center gap-2">
-          <Image
-            src={"/assets/Logo [Dark].ico"}
-            alt="logo"
-            width={16}
-            height={16}
-            className="hidden dark:block"
-          />
-          <Image
-            src={"/assets/Logo.ico"}
-            className="block dark:hidden"
-            alt="logo"
-            width={16}
-            height={16}
-          />
-          Wora
+        <div className="flex h-full items-center gap-2 font-bold text-xs tracking-wide text-white/90">
+          <div className="relative h-5 w-5 overflow-hidden rounded-md border border-white/20 shadow-sm">
+            <Image
+              src="/logo.png"
+              alt="MusiCurse Logo"
+              fill
+              className="object-cover"
+              priority
+            />
+          </div>
+          <span>MusiCurse</span>
         </div>
         <div className="no-drag absolute -right-2 top-0 flex h-full items-center gap-2.5">
           {data && data.isNotMac && (

@@ -1,99 +1,122 @@
-> [!IMPORTANT]  
-> There is a migrated version which is being built with tauri (rust 🦀). During this time contributions to this repo are severely limited and only critical fixes would be merged. Please join our [Discord](https://discord.gg/CrAbAYMGCe) to follow updates on the new version.
+# 🎧 MusiCurse
 
 <p align="center">
-  <img src="https://github.com/playwora/wora/blob/main/renderer/public/github/Header.png?raw=true" alt="Wora Logo" />
+  <img src="renderer/public/logo.png" width="140" alt="MusiCurse Logo" />
+</p>
+
+<h3 align="center">Next-Gen Spatial Audiophile Desktop Music Player</h3>
+
+<p align="center">
+  <b>Made with ❤️ for India 🇮🇳</b>
 </p>
 
 <p align="center">
-  <a href="https://github.com/playwora/wora"><img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/playwora/wora/release.yml"></a>
-  <a href="https://github.com/playwora/wora"><img src="https://img.shields.io/github/last-commit/playwora/wora/main?commit" alt="Last Commit" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/playwora/wora?license" alt="License" /></a>
-  <a href="https://discord.gg/CrAbAYMGCe"><img src="https://dcbadge.limes.pink/api/server/https://discord.gg/CrAbAYMGCe?style=flat" alt="Discord" /></a>
-  <a href="https://github.com/playwora/wora/stargazers"><img src="https://img.shields.io/github/stars/playwora/wora?style=flat&stars" alt="GitHub Stars" /></a>
-  <a href="https://github.com/playwora/wora/network"><img src="https://img.shields.io/github/forks/playwora/wora?style=flat&forks" alt="GitHub Forks" /></a>
-  <a href="https://github.com/playwora/wora/releases"><img alt="GitHub Downloads" src="https://img.shields.io/github/downloads/playwora/wora/total?style=flat"></a>
+  <img alt="Release Version" src="https://img.shields.io/badge/version-0.0.1-cyan?style=for-the-badge" />
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-pink?style=for-the-badge" />
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-brightgreen?style=for-the-badge" />
 </p>
-
-## ⭐️ Description
-
-**Wora** is a beautiful player for audiophiles. An open-source lossless music player app that lets you organize and play your favorite tracks seamlessly. With Wora, you can:
-
-- Create and manage playlists 🎉
-- Stream FLACs, WAVs apart from regular music extensions 🎧
-- Quick play using command menu ⌨️
-- View synced and unsynced lyrics 💬
-- Admire the beautiful UI ✨
-
-<p align="center">
-  <img src="https://github.com/playwora/wora/blob/main/renderer/public/github/Home%20Page.png?raw=true" alt="Screenshot 1" />
-  <img src="https://github.com/playwora/wora/blob/main/renderer/public/github/Search%20Console.png?raw=true" alt="Screenshot 2" />
-  <img src="https://github.com/playwora/wora/blob/main/renderer/public/github/Album%20Page.png?raw=true" alt="Screenshot 3" />
-  <img src="https://github.com/playwora/wora/blob/main/renderer/public/github/Synced%20Lyrics.png?raw=true" alt="Screenshot 4" />
-</p>
-
-## 🚀 Getting Started
-
-A bit simpler process would be to download the latest build through [here](https://github.com/playwora/wora/releases/). But if you want to fiddle around, then please follow the below steps which would help you get started. If you encounter any issues, support is available through our discord server 🛠️
-
-<a href="https://discord.gg/CrAbAYMGCe"><img src="https://dcbadge.limes.pink/api/server/https://discord.gg/CrAbAYMGCe?style=flat" alt="Discord" /></a>
-
-### 〽️ Prerequisites
-
-- [Node.js](https://nodejs.org/) v14 or higher
-- [Git](https://git-scm.com/) for obvious reasons
-- [Bun](https://bun.sh/) for dependencies
-
-### 👾 Installation
-
-1. **Clone the repository:**
-
-   ```sh
-   git clone https://github.com/playwora/wora.git
-   cd wora
-   ```
-
-2. **Install the dependencies:**
-
-   ```sh
-   bun install
-   ```
-
-3. **Start the application:**
-
-   ```sh
-   bun run dev
-   ```
-
-4. **Build the application**
-
-   ```sh
-   bun run build
-   ```
-
-## 🤝 Contributing
-
-Contributions are always welcome! Please read the [Contributing Guide](CONTRIBUTING.md) to learn about the process and how to submit your contributions.
-
-1. Fork the repository
-2. Create a new branch (`git checkout -b feature-branch`)
-3. Commit your changes (`git commit -am 'Add new feature'`)
-4. Push to the branch (`git push origin feature-branch`)
-5. Create a new Pull Request
-
-## 💬 Join the Community
-
-Join our [Discord server](https://discord.gg/CrAbAYMGCe) to connect with other users and developers.
-
-<a href="https://discord.gg/CrAbAYMGCe"><img src="https://dcbadge.limes.pink/api/server/https://discord.gg/CrAbAYMGCe?style=flat" alt="Discord"></a>
 
 ---
 
-<br />
-<a href="https://vercel.com/oss">
-  <img alt="Vercel OSS Program" src="https://vercel.com/oss/program-badge.svg" />
-</a>
-<br />
-<br />
+## ✨ Overview
 
-MIT License. Made with ❤️ by [hiaaryan](https://github.com/hiaaryan) and contributors.
+**MusiCurse** is a state-of-the-art, high-performance desktop music player meticulously crafted for audiophiles and music lovers. Developed by **Axonavis**, MusiCurse pairs ultra-crisp audio playback with a dynamic, themeable user interface, automatic synchronized lyrics, spatial audio DSP effects, and multi-provider artwork fetching.
+
+Whether you're listening to high-res FLAC files or curated local playlists, MusiCurse delivers a frictionless, immersive listening experience.
+
+---
+
+## 🌟 Key Features
+
+- 🎶 **Lossless Audiophile Audio Engine**: Native support for FLAC, WAV, AAC, MP3, OGG, OPUS, CAF, and M4A audio formats with ultra-low latency.
+- 🎤 **Automatic Synced Lyrics Engine**: Instant automatic lyric fetching powered by **LRCLIB** and **Lyrics.ovh** with real-time mathematical pixel-exact scroll centering.
+- 🎨 **10 Dynamic Appearance Themes**:
+  - *Music Cover* (Audio-reactive ambient glow matching track artwork)
+  - *Cyberpunk Neon*, *Obsidian Glass*, *Emerald Wave*, *Sunset Horizon*, *Neon Pulse*, *Nordic Frost*, and more.
+- 🔊 **3D Spatial Audio & DSP Effects**: Integrated spatial audio engine with room reverb, 3D width expansion, bass enhancement, and dynamic spectrum equalizer.
+- 🖼️ **Multi-API High-Res Artwork Engine**: Seamless online cover art and artist photo fetching via **Lacy Morrow `album-art`**, **MusicBrainz API + Cover Art Archive**, **Deezer 1000x1000 API**, and **iTunes Search**.
+- 📌 **Mini Player & Fullscreen Stage**: Compact floating Mini Player with drag handle & always-on-top mode, plus a distraction-free Fullscreen Immersive Stage.
+- 🔄 **Persistent Session Restoration**: Automatically saves and restores your last played song, seek position, queue, and volume routine on startup—no blank states.
+- 🚀 **Windows Startup Integration**: Smooth background system tray integration with instant window restoration and zero startup glitches.
+
+---
+
+## 📸 Screenshots & Interface Walkthrough
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/playwora/wora/main/renderer/public/github/Home%20Page.png" width="48%" alt="Home Dashboard" />
+  <img src="https://raw.githubusercontent.com/playwora/wora/main/renderer/public/github/Synced%20Lyrics.png" width="48%" alt="Synchronized Lyrics Stage" />
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/playwora/wora/main/renderer/public/github/Album%20Page.png" width="48%" alt="Album Library View" />
+  <img src="https://raw.githubusercontent.com/playwora/wora/main/renderer/public/github/Search%20Console.png" width="48%" alt="Instant Command Palette Search" />
+</p>
+
+---
+
+## 📦 Downloads & Releases
+
+MusiCurse provides native installers and portable binaries across all major operating systems and CPU architectures:
+
+| Operating System | Architectures | Target Formats |
+| :--- | :--- | :--- |
+| **Windows** | `x64` (Win64), `ia32` (x86 32-bit), `arm64` (ARM64) | NSIS Installer (`.exe`), Portable (`.zip`) |
+| **Linux** | `x64`, `arm64` | AppImage, `.deb`, `.rpm`, `.snap` |
+| **macOS** | Intel (`x64`), Apple Silicon (`arm64`), Universal | `.dmg`, `.zip` |
+
+👉 Download the latest installer from the [GitHub Releases Page](https://github.com/pavankrishnaavv/musicurse/releases).
+
+---
+
+## 🛠️ Development & Building from Source
+
+### Prerequisites
+- [Node.js](https://nodejs.org/) v18.0.0 or higher
+- [npm](https://www.npmjs.com/) or [yarn](https://yarnpkg.com/)
+
+### 1. Clone the Repository
+```bash
+git clone https://github.com/pavankrishnaavv/musicurse.git
+cd musicurse
+```
+
+### 2. Install Dependencies
+```bash
+npm install
+```
+
+### 3. Run in Development Mode
+```bash
+npm run dev
+```
+
+### 4. Build Production Installers
+```bash
+# Build 64-bit Windows Installer (.exe)
+npm run build:win64
+
+# Build All Windows Architectures (x64, ia32, arm64)
+npm run build:win-all
+
+# Build Linux Packages (AppImage, deb, rpm, snap)
+npm run build:linux
+
+# Build macOS Package (dmg, universal)
+npm run build:mac
+```
+
+---
+
+## 📜 License
+
+This project is licensed under the [MIT License](LICENSE) — Copyright © 2026 **Axonavis**.
+
+---
+
+## 🙏 Acknowledgements & Credits
+
+- **Made with ❤️ for India 🇮🇳 by Axonavis.**
+- Special thanks to the authors and contributors of the open-source [Wora Music Player](https://github.com/playwora/wora) repository for foundational UI design concepts and layout inspiration.
+- Lyrics providers: [LRCLIB](https://lrclib.net) & [Lyrics.ovh](https://lyrics.ovh).
+- Metadata & Cover Art: [MusicBrainz](https://musicbrainz.org), [Cover Art Archive](https://coverartarchive.org), [album-art](https://github.com/lacymorrow/album-art), and [Deezer API](https://developers.deezer.com).

@@ -1,23 +1,27 @@
 {
   "private": true,
-  "name": "wora",
-  "description": "🎧 A beautiful player for audiophiles.",
-  "version": "0.4.0-beta2",
+  "name": "musicurse",
+  "description": "🎧 MusiCurse - Next-Gen Spatial Audiophile Desktop Music Player.",
+  "version": "0.0.1",
   "author": {
-    "name": "Aaryan Kapoor",
-    "email": "hi.aaryankapoor@gmail.com"
+    "name": "Axonavis"
   },
   "main": "app/background.js",
   "scripts": {
-    "dev": "nextron",
+    "predev": "node -e \"try { require('fs').rmSync('renderer/.next', { recursive: true, force: true }); } catch (e) {}\"",
+    "dev": "nextron --renderer-port 8940",
     "build": "nextron build",
     "postinstall": "electron-builder install-app-deps",
-    "build:mac": "nextron build --mac --universal",
-    "build:linux": "nextron build --linux",
-    "build:win64": "nextron build --win --x64"
+    "build:win64": "nextron build --win --x64",
+    "build:win32": "nextron build --win --ia32",
+    "build:win-arm64": "nextron build --win --arm64",
+    "build:win-all": "nextron build --win --x64 --ia32 --arm64",
+    "build:linux": "nextron build --linux --x64 --arm64",
+    "build:mac": "nextron build --mac --universal"
   },
   "dependencies": {
-    "@hookform/resolvers": "^5.1.1",
+    "@discordjs/rest": "^2.6.3",
+    "@hookform/resolvers": "^3.9.1",
     "@radix-ui/react-avatar": "^1.1.10",
     "@radix-ui/react-context-menu": "^2.2.15",
     "@radix-ui/react-dialog": "^1.1.14",
@@ -30,11 +34,12 @@
     "@radix-ui/react-switch": "^1.2.5",
     "@radix-ui/react-tabs": "^1.1.12",
     "@radix-ui/react-tooltip": "^1.2.7",
-    "@tabler/icons-react": "^3.34.0",
+    "@tabler/icons-react": "^3.46.0",
     "@tailwindcss/postcss": "^4.1.10",
     "@types/better-sqlite3": "^7.6.13",
     "@types/crypto-js": "^4.2.2",
     "@xhayper/discord-rpc": "^1.2.2",
+    "album-art": "^4.0.4",
     "axios": "^1.10.0",
     "better-sqlite3": "^12.0.0",
     "class-variance-authority": "^0.7.1",
@@ -59,7 +64,7 @@
     "sonner": "^2.0.5",
     "tailwind-merge": "^3.3.1",
     "tailwindcss-animate": "^1.0.7",
-    "zod": "^3.25.67"
+    "zod": "^3.23.8"
   },
   "devDependencies": {
     "@electron/rebuild": "^4.0.1",

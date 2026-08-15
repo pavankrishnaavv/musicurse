@@ -9,7 +9,10 @@ import {
   IconVinyl,
   IconUser,
   IconArrowLeft,
+  IconPalette,
+  IconCheck,
 } from "@tabler/icons-react";
+import { useThemePreset, PRESETS } from "@/context/themePresetContext";
 import {
   Tooltip,
   TooltipContent,
@@ -47,7 +50,9 @@ type NavLink = {
 
 const Navbar = () => {
   const router = useRouter();
+  const { activePreset, setPreset } = useThemePreset();
   const [open, setOpen] = useState(false);
+  const [showThemeDropdown, setShowThemeDropdown] = useState(false);
   const [searchResults, setSearchResults] = useState([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [search, setSearch] = useState("");
@@ -57,6 +62,12 @@ const Navbar = () => {
   const [mounted, setMounted] = useState(false);
   const [canGoBack, setCanGoBack] = useState(false);
   const [isBackButtonVisible, setIsBackButtonVisible] = useState(false);
+
+  const handlePresetCycle = () => {
+    const currentIndex = PRESETS.findIndex((p) => p.id === activePreset);
+    const nextIndex = (currentIndex + 1) % PRESETS.length;
+    setPreset(PRESETS[nextIndex].id);
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -248,20 +259,22 @@ const Navbar = () => {
 
   return (
     <>
-      <div className="flex h-full flex-col items-center justify-center gap-10">
+      <div className="flex h-full flex-col items-center justify-center gap-6">
         <TooltipProvider>
           <Tooltip delayDuration={0}>
-            <TooltipTrigger>
-              <Link href="/settings">
-                <Avatar className="h-8 w-8">
-                  <AvatarImage
-                    src={`${settings && settings.profilePicture ? "wora://" + settings.profilePicture : "/userPicture.png"}`}
-                  />
-                </Avatar>
+            <TooltipTrigger asChild>
+              <Link href="/settings" className="group relative h-9 w-9 overflow-hidden rounded-xl border border-white/25 shadow-xl transition-all duration-300 hover:scale-110 active:scale-95">
+                <Image
+                  src={settings?.profilePicture ? `wora://${settings.profilePicture}` : "/logo.png"}
+                  alt="MusiCurse User"
+                  fill
+                  className="object-cover"
+                  priority
+                />
               </Link>
             </TooltipTrigger>
             <TooltipContent side="right" sideOffset={25}>
-              <p>{settings && settings.name ? settings.name : "Wora User"}</p>
+              <p>{settings && settings.name ? settings.name : "MusiCurse User"}</p>
             </TooltipContent>
           </Tooltip>
           <div className="wora-border flex w-18 flex-col items-center gap-10 rounded-2xl p-8 transition-all duration-300 ease-in-out">
@@ -323,16 +336,86 @@ const Navbar = () => {
               </TooltipContent>
             </Tooltip>
           </div>
-          <Tooltip delayDuration={0}>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" onClick={handleThemeToggle}>
-                {renderIcon()}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="right" sideOffset={25}>
-              <p className="capitalize">Theme: {mounted ? theme : 'system'}</p>
-            </TooltipContent>
-          </Tooltip>
+          {/* 10 Appearance Themes Dropdown Menu */}
+          <div className="relative">
+            <Tooltip delayDuration={0}>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  onClick={() => setShowThemeDropdown(!showThemeDropdown)}
+                  className="relative text-cyan-400 hover:text-cyan-300 p-2 rounded-xl flex items-center justify-center cursor-pointer"
+                >
+                  <IconPalette stroke={2} className="w-5 h-5" />
+                  <span
+                    className="absolute bottom-1 right-1 h-2 w-2 rounded-full border border-black dark:border-white"
+                    style={{
+                      backgroundColor:
+                        PRESETS.find((p) => p.id === activePreset)
+                          ?.primaryColor || "#00f0ff",
+                    }}
+                  />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="right" sideOffset={25}>
+                <p>10 Appearance Themes</p>
+              </TooltipContent>
+            </Tooltip>
+
+            {showThemeDropdown && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setShowThemeDropdown(false)}
+                />
+                <div className="absolute left-16 bottom-0 z-50 w-64 rounded-2xl bg-black/90 border border-white/15 p-2 shadow-2xl backdrop-blur-2xl text-white animate-in fade-in zoom-in-95 duration-150">
+                  <div className="px-3 py-2 border-b border-white/10 flex items-center justify-between">
+                    <span className="font-bold text-xs uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
+                      <IconPalette size={14} /> 10 Appearance Themes
+                    </span>
+                    <span className="text-[10px] text-white/40 font-mono">
+                      Select Theme
+                    </span>
+                  </div>
+
+                  <div className="py-1 max-h-80 overflow-y-auto space-y-1">
+                    {PRESETS.map((preset) => {
+                      const isActive = activePreset === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          onClick={() => {
+                            setPreset(preset.id);
+                            setShowThemeDropdown(false);
+                          }}
+                          className={`w-full flex items-center justify-between p-2 rounded-xl text-left text-xs transition-colors cursor-pointer ${
+                            isActive
+                              ? "bg-gradient-to-r from-cyan-500/20 to-pink-500/10 text-white font-semibold border border-cyan-500/30"
+                              : "hover:bg-white/10 text-white/80 hover:text-white"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 overflow-hidden">
+                            <div className="flex gap-0.5">
+                              {preset.previewColors.map((c, i) => (
+                                <span
+                                  key={i}
+                                  className="h-2.5 w-2.5 rounded-full"
+                                  style={{ backgroundColor: c }}
+                                />
+                              ))}
+                            </div>
+                            <span className="truncate">{preset.name}</span>
+                          </div>
+                          {isActive && (
+                            <IconCheck size={14} className="text-cyan-400" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
         </TooltipProvider>
       </div>
 

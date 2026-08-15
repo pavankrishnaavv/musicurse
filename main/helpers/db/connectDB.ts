@@ -7,6 +7,7 @@ import { BetterSQLite3Database, drizzle } from "drizzle-orm/better-sqlite3";
 import * as schema from "./schema";
 import { sqlite } from "./createDB";
 import { app } from "electron";
+import { fetchOnlineAlbumCover } from "../coverArtFetcher";
 
 export const db: BetterSQLite3Database<typeof schema> = drizzle(sqlite, {
   schema,
@@ -518,7 +519,7 @@ export const initializeData = async (
     if (existingSettings[0]) {
       await db.update(settings).set({ musicFolder }).where(eq(settings.id, 1));
     } else {
-      await db.insert(settings).values({ musicFolder });
+      await db.insert(settings).values({ musicFolder, name: "MusiCurse User" });
     }
 
     // Create art directory if it doesn't exist
@@ -744,6 +745,13 @@ async function processAudioFile(file: string, albumCache: Map<string, any>) {
           album.cover = artPath || album.cover;
         }
       } else {
+        if (!artPath && metadata.common.album) {
+          artPath = await fetchOnlineAlbumCover(
+            metadata.common.album,
+            metadata.common.artist || metadata.common.albumartist || ""
+          );
+        }
+
         // Create new album with a single transaction
         const [newAlbum] = await db
           .insert(albums)

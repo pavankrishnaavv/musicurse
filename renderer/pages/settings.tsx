@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
+import Image from "next/image";
 import {
   IconArrowRight,
   IconBrandLastfm,
@@ -6,7 +7,11 @@ import {
   IconRefresh,
   IconLogout,
   IconX,
+  IconPalette,
+  IconSparkles,
+  IconPower,
 } from "@tabler/icons-react";
+import { useThemePreset, PRESETS, PresetTheme } from "@/context/themePresetContext";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -74,6 +79,7 @@ type LastFmSettings = {
 };
 
 export default function Settings() {
+  const { activePreset, setPreset, enableGlassBlur, setEnableGlassBlur } = useThemePreset();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [loading, setLoading] = useState(false);
   const [lastFmLoading, setLastFmLoading] = useState(false);
@@ -92,6 +98,29 @@ export default function Settings() {
   } | null>(null);
   const [lastFmUserInfo, setLastFmUserInfo] = useState(null);
   const [logoutLoading, setLogoutLoading] = useState(false);
+  const [autoLaunch, setAutoLaunch] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.ipc) {
+      window.ipc.invoke("getAutoLaunch").then((res: boolean) => {
+        setAutoLaunch(res);
+      });
+    }
+  }, []);
+
+  const handleToggleAutoLaunch = async (enabled: boolean) => {
+    setAutoLaunch(enabled);
+    if (typeof window !== "undefined" && window.ipc) {
+      const res = await window.ipc.invoke("setAutoLaunch", enabled);
+      setAutoLaunch(res);
+      toast(
+        <div className="flex w-fit items-center gap-2 text-xs">
+          <IconCheck className="text-cyan-400" stroke={2} size={16} />
+          {enabled ? "MusiCurse set to run on Windows startup." : "Windows startup launch disabled."}
+        </div>
+      );
+    }
+  };
 
   useEffect(() => {
     window.ipc.invoke("getSettings").then((response) => {
@@ -99,7 +128,7 @@ export default function Settings() {
       setPreviewUrl(
         response?.profilePicture
           ? `wora://${response.profilePicture}`
-          : "/userPicture.png",
+          : "/logo.png",
       );
     });
 
@@ -401,7 +430,7 @@ export default function Settings() {
           setPreviewUrl(
             response?.profilePicture
               ? `wora://${response.profilePicture}`
-              : "/userPicture.png",
+              : "/logo.png",
           );
         });
 
@@ -437,12 +466,18 @@ export default function Settings() {
                 >
                   <div className="flex w-full items-center gap-4">
                     <Label
-                      className="wora-transition w-fit cursor-pointer hover:opacity-50"
+                      className="wora-transition w-fit cursor-pointer hover:scale-105 active:scale-95 shrink-0"
                       htmlFor="profilePicture"
                     >
-                      <Avatar className="h-20 w-20">
-                        <AvatarImage src={previewUrl} />
-                      </Avatar>
+                      <div className="relative h-20 w-20 overflow-hidden rounded-2xl border border-white/25 shadow-xl shadow-cyan-500/10">
+                        <Image
+                          src={previewUrl && !previewUrl.includes("userPicture.png") ? previewUrl : "/logo.png"}
+                          alt="MusiCurse Profile"
+                          fill
+                          className="object-cover"
+                          priority
+                        />
+                      </div>
                     </Label>
                     <FormField
                       control={form.control}
@@ -479,7 +514,7 @@ export default function Settings() {
                       <p className="text-sm font-medium">
                         {settings && settings.name
                           ? settings.name
-                          : "Wora User"}
+                          : "MusiCurse User"}
                       </p>
                       <p className="opacity-50">A great listener of music.</p>
                     </div>
@@ -564,6 +599,115 @@ export default function Settings() {
                   </Button>
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* Windows Startup Launch & Performance Section */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="wora-border w-full rounded-2xl p-6 flex items-center justify-between gap-4 bg-white/50 backdrop-blur-xl dark:bg-black/50">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
+                  <IconSparkles size={20} />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold tracking-tight text-white">Glassmorphism Blur Effects</h3>
+                  <p className="text-xs text-white/60">
+                    Toggle backdrop blur filters ON or OFF to optimize GPU performance.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                <Switch
+                  checked={enableGlassBlur}
+                  onCheckedChange={(checked) => setEnableGlassBlur(checked)}
+                />
+              </div>
+            </div>
+
+            <div className="wora-border w-full rounded-2xl p-6 flex items-center justify-between gap-4 bg-white/50 backdrop-blur-xl dark:bg-black/50">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/30">
+                  <IconPower size={20} />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold tracking-tight text-white">Run on Windows Startup</h3>
+                  <p className="text-xs text-white/60">
+                    Automatically launch MusiCurse when your PC starts up.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                <Switch
+                  checked={autoLaunch}
+                  onCheckedChange={handleToggleAutoLaunch}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 10 Design Overhaul Presets Section */}
+          <div className="wora-border w-full rounded-2xl p-6 flex flex-col gap-4 bg-white/50 backdrop-blur-xl dark:bg-black/50">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-gradient-to-tr from-cyan-500 to-purple-600 text-white shadow-md">
+                  <IconPalette size={20} />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold tracking-tight">10 Design Overhaul Presets</h3>
+                  <p className="text-xs opacity-60">Instant visual transformations with custom CSS variables, gradients & glassmorphism</p>
+                </div>
+              </div>
+              <span className="text-xs font-mono font-bold px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
+                ACTIVE: {PRESETS.find((p) => p.id === activePreset)?.name}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 pt-2">
+              {PRESETS.map((preset) => {
+                const isActive = activePreset === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    onClick={() => setPreset(preset.id as PresetTheme)}
+                    className={`relative flex flex-col justify-between p-4 rounded-xl border transition-all text-left cursor-pointer overflow-hidden group ${
+                      isActive
+                        ? "border-cyan-400 ring-2 ring-cyan-400/40 shadow-xl scale-[1.02]"
+                        : "border-black/10 dark:border-white/10 hover:border-white/30 hover:scale-[1.01]"
+                    }`}
+                    style={{ background: preset.cardBg }}
+                  >
+                    {/* Gradient Top Banner Preview */}
+                    <div
+                      className="h-12 w-full rounded-lg mb-3 flex items-center justify-end px-2"
+                      style={{ background: preset.bgGradient }}
+                    >
+                      <div className="flex items-center gap-1 bg-black/40 px-2 py-1 rounded-full backdrop-blur-sm border border-white/10">
+                        {preset.previewColors.map((c, i) => (
+                          <span
+                            key={i}
+                            className="h-3 w-3 rounded-full shadow-sm"
+                            style={{ backgroundColor: c }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <span className="font-bold text-sm text-white">{preset.name}</span>
+                        {isActive && (
+                          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-cyan-400 text-black">
+                            <IconCheck size={11} stroke={3} />
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-white/60 line-clamp-2 leading-tight">
+                        {preset.tagline}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

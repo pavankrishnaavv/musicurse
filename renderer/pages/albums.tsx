@@ -35,43 +35,43 @@ type ViewMode = "grid-large" | "grid-small" | "list";
 
 
 export default function Albums() {
-  const [albums, setAlbums] = useState(albumCache.getAllAlbums());
-  const [filteredAlbums, setFilteredAlbums] = useState(
-    albumCache.getFilteredAlbums(),
-  );
-  const [searchTerm, setSearchTerm] = useState(albumCache.getLastSearchQuery());
+  const [mounted, setMounted] = useState(false);
+  const [albums, setAlbums] = useState<any[]>([]);
+  const [filteredAlbums, setFilteredAlbums] = useState<any[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
-  const [page, setPage] = useState(albumCache.getPage());
-  const [hasMore, setHasMore] = useState(albumCache.hasMore());
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
   
   // Use scroll restoration hook for ScrollArea
   useScrollAreaRestoration('albums');
 
-  const [sortBy, setSortBy] = useState(() => {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("albumsSortBy") || albumCache.getSortSettings().sortBy;
-    }
-    return albumCache.getSortSettings().sortBy;
-  });
-  
-  const [sortOrder, setSortOrder] = useState(() => {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("albumsSortOrder") || albumCache.getSortSettings().sortOrder;
-    }
-    return albumCache.getSortSettings().sortOrder;
-  });
-
-  const [viewMode, setViewMode] = useState<ViewMode>(() => {
-    if (typeof window !== "undefined") {
-      return (localStorage.getItem("albumsViewMode") as ViewMode) || "grid-large";
-    }
-    return "grid-large";
-  });
+  const [sortBy, setSortBy] = useState("name");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+  const [viewMode, setViewMode] = useState<ViewMode>("grid-large");
 
   const router = useRouter();
   const searchTimeout = useRef<NodeJS.Timeout | null>(null);
   const gridRef = useRef(null);
+
+  useEffect(() => {
+    setMounted(true);
+    setAlbums(albumCache.getAllAlbums());
+    setFilteredAlbums(albumCache.getFilteredAlbums());
+    setSearchTerm(albumCache.getLastSearchQuery());
+    setPage(albumCache.getPage());
+    setHasMore(albumCache.hasMore());
+
+    if (typeof window !== "undefined") {
+      const savedSortBy = localStorage.getItem("albumsSortBy");
+      if (savedSortBy) setSortBy(savedSortBy);
+      const savedSortOrder = localStorage.getItem("albumsSortOrder") as "asc" | "desc";
+      if (savedSortOrder) setSortOrder(savedSortOrder);
+      const savedViewMode = localStorage.getItem("albumsViewMode") as ViewMode;
+      if (savedViewMode) setViewMode(savedViewMode);
+    }
+  }, []);
   
 
   useEffect(() => {
@@ -513,7 +513,7 @@ export default function Albums() {
     <TooltipProvider>
       <div className="relative">
         {/* Sticky Header */}
-        <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm dark:bg-black/95 pb-4">
+        <div className="sticky top-0 z-20 bg-transparent backdrop-blur-md pb-4 pt-2">
           <div className="flex flex-col gap-8">
             {/* Header with title and description */}
             <div className="flex flex-col">

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import {
+  Icon3dCubeSphere,
   IconArrowsShuffle2,
   IconBrandLastfm,
   IconCheck,
@@ -21,9 +22,16 @@ import {
   IconVolume,
   IconVolumeOff,
   IconX,
+  IconPictureInPicture,
+  IconMaximize,
 } from "@tabler/icons-react";
 import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Howl } from "howler";
+import { SpatialAudioModal } from "@/components/main/SpatialAudioModal";
+import { MiniPlayer } from "@/components/main/MiniPlayer";
+import { FullScreenPlayer } from "@/components/main/FullScreenPlayer";
+import { SideLyricsPanel } from "@/components/main/SideLyricsPanel";
+import { spatialEngine } from "@/lib/spatialAudioEngine";
 import { FixedSizeList as List } from "react-window";
 import { Slider } from "@/components/ui/slider";
 import {
@@ -220,6 +228,28 @@ export const Player = () => {
   const [isFavourite, setIsFavourite] = useState(false);
   const [playlists, setPlaylists] = useState([]);
   const [isClient, setIsClient] = useState(false);
+  const [spatialModalOpen, setSpatialModalOpen] = useState(false);
+  const [spatialEnabled, setSpatialEnabled] = useState(spatialEngine.getState().enabled);
+  const [isMiniMode, setIsMiniMode] = useState(false);
+  const [isFullScreenMode, setIsFullScreenMode] = useState(false);
+  const [showSideLyrics, setShowSideLyrics] = useState(false);
+
+  const handleEnterMiniPlayer = () => {
+    window.ipc.send("openMiniPlayer", true);
+  };
+
+  const handleExpandNormal = () => {
+    setIsFullScreenMode(false);
+  };
+
+  const handleExpandFullScreen = () => {
+    setShowSideLyrics(false);
+    setIsFullScreenMode(true);
+  };
+
+  const toggleSideLyrics = () => {
+    setShowSideLyrics((prev) => !prev);
+  };
   const [lastFmSettings, setLastFmSettings] = useState({
     lastFmUsername: null,
     lastFmSessionKey: null,
@@ -302,6 +332,30 @@ export const Player = () => {
       removeListener();
     };
   }, []);
+
+  // Real-Time Mini Player IPC Sync Broadcast & Command Handler
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.ipc) return;
+
+    const interval = setInterval(() => {
+      if (song) {
+        const liveSeek = soundRef.current && soundRef.current.playing()
+          ? soundRef.current.seek()
+          : seekPosition;
+        window.ipc.send("syncPlayerState", {
+          song,
+          isPlaying,
+          seekPosition: typeof liveSeek === "number" ? liveSeek : seekPosition,
+          duration: soundRef.current?.duration() || 0,
+          volume,
+          isMuted,
+          lyrics,
+        });
+      }
+    }, 200);
+
+    return () => clearInterval(interval);
+  }, [song, isPlaying, seekPosition, volume, isMuted, lyrics]);
 
   // Reset scrobble status when song changes
   useEffect(() => {
@@ -444,6 +498,44 @@ export const Player = () => {
     setIsMuted(value[0] === 0);
     setVolume(value[0]);
   }, [isMuted]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.ipc) return;
+
+    const sendCurrentState = () => {
+      if (song) {
+        window.ipc.send("syncPlayerState", {
+          song,
+          isPlaying,
+          seekPosition,
+          duration: soundRef.current?.duration() || 0,
+          volume,
+          isMuted,
+          lyrics,
+        });
+      }
+    };
+
+    const removeReq = window.ipc.on("requestPlayerState", () => {
+      sendCurrentState();
+    });
+
+    const removeCmd = window.ipc.on("playerCommand", (data: any) => {
+      if (!data) return;
+      const { cmd, payload } = data;
+      if (cmd === "playPause") handlePlayPause();
+      else if (cmd === "next") nextSong();
+      else if (cmd === "previous") previousSong();
+      else if (cmd === "seek" && soundRef.current) handleSeek([payload]);
+      else if (cmd === "volume") handleVolume([payload]);
+      else if (cmd === "expandFullscreen") handleExpandFullScreen();
+    });
+
+    return () => {
+      if (removeReq) removeReq();
+      if (removeCmd) removeCmd();
+    };
+  }, [song, isPlaying, seekPosition, volume, isMuted, lyrics, handlePlayPause, nextSong, previousSong, handleSeek, handleVolume]);
 
   const toggleMute = useCallback(() => {
     if (!isMuted) {
@@ -736,8 +828,16 @@ export const Player = () => {
       onload: () => {
         setSeekPosition(0);
         setIsPlaying(true);
-        updateDiscordState(1, song);
+        updateDiscordState(song?.name, song?.artist, true, soundRef.current?.duration() || 0, 0);
         window.ipc.send("update-window", [true, song?.artist, song?.name]);
+        try {
+          if (sound && (sound as any)._sounds && (sound as any)._sounds[0] && (sound as any)._sounds[0]._node) {
+            const node = (sound as any)._sounds[0]._node;
+            try { spatialEngine.init(node); } catch (e) {}
+          }
+        } catch (e) {
+          // Silent catch for audio node initialization
+        }
       },
       onloaderror: (error) => {
         console.error("Error loading audio:", error);
@@ -788,7 +888,7 @@ export const Player = () => {
     // Only parse lyrics if they exist and are synced
     if (!isSyncedLyrics(lyrics)) return;
 
-    const parsedLyrics = parseLyrics(lyrics);
+    const parsedLyrics = parseLyrics(lyrics, soundRef.current?.duration() || song?.duration || 0);
     let lyricUpdateInterval: NodeJS.Timeout;
 
     const updateCurrentLyric = () => {
@@ -936,11 +1036,11 @@ export const Player = () => {
   }
 
   return (
-    <div>
-      <div className="absolute top-0 right-0 w-full">
-        {showLyrics && lyrics && (
+    <div className="relative">
+      <div className="!absolute bottom-[7.5rem] left-0 w-96 font-sans">
+        {showLyrics && (
           <Lyrics
-            lyrics={parseLyrics(lyrics)}
+            lyrics={parseLyrics(lyrics || "", soundRef.current?.duration() || song?.duration || 0)}
             currentLyric={currentLyric}
             onLyricClick={handleLyricClick}
             isSyncedLyrics={isSyncedLyrics(lyrics)}
@@ -948,30 +1048,62 @@ export const Player = () => {
         )}
       </div>
 
+      {isFullScreenMode && (
+        <FullScreenPlayer
+          song={song}
+          isPlaying={isPlaying}
+          onPlayPause={handlePlayPause}
+          onNext={nextSong}
+          onPrevious={previousSong}
+          seekPosition={seekPosition}
+          duration={soundRef.current?.duration() || 0}
+          onSeek={handleSeek}
+          volume={volume}
+          onVolumeChange={handleVolume}
+          isMuted={isMuted}
+          onToggleMute={toggleMute}
+          lyricsText={lyrics}
+          isFavourite={isFavourite}
+          onToggleFavourite={() => toggleFavourite(song?.id)}
+          onOpenSpatialModal={() => setSpatialModalOpen(true)}
+          onEnterMiniPlayer={handleEnterMiniPlayer}
+          onExitFullScreen={handleExpandNormal}
+          onClose={handleExpandNormal}
+        />
+      )}
+
       <div className="!absolute top-0 right-0 w-96">
         {showQueue && <QueuePanel queue={queue} history={history} currentIndex={currentIndex} onSongSelect={handleSongSelect} />}
       </div>
 
-      <div className="wora-border h-28 w-full overflow-hidden rounded-2xl p-6">
-        <div className="relative flex h-full w-full items-center">
+      <div className="wora-border h-28 w-full overflow-hidden rounded-2xl p-4 lg:p-6">
+        <div className="flex h-full w-full items-center justify-between gap-2 lg:gap-4 relative">
           <TooltipProvider>
-            <div className="absolute left-0 flex w-1/4 items-center justify-start gap-4 overflow-hidden">
+            {/* Left Track Info */}
+            <div className="flex items-center gap-3 overflow-hidden min-w-0 max-w-[200px] lg:max-w-[260px] shrink-0">
               {song ? (
                 <ContextMenu>
                   <ContextMenuTrigger>
-                    <Link
-                      href={song.album?.id ? `/albums/${song.album.id}` : "#"}
-                    >
-                      <div className="relative min-h-17 min-w-17 overflow-hidden rounded-lg shadow-lg transition">
-                        <Image
-                          alt="Album Cover"
-                          src={`wora://${song?.album.cover}`}
-                          fill
-                          priority={true}
-                          className="object-cover object-center"
-                        />
+                    <div className="group relative h-14 w-14 min-w-14 overflow-hidden rounded-lg shadow-lg transition shrink-0">
+                      <Image
+                        alt="Album Cover"
+                        src={`wora://${song?.album.cover}`}
+                        fill
+                        priority={true}
+                        className="object-cover object-center"
+                      />
+                      <div
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          handleEnterMiniPlayer();
+                        }}
+                        className="absolute inset-0 z-20 flex items-center justify-center bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-200 cursor-pointer"
+                        title="Enter Mini Player"
+                      >
+                        <IconPictureInPicture size={20} className="text-white hover:scale-110 transition-transform" />
                       </div>
-                    </Link>
+                    </div>
                   </ContextMenuTrigger>
 
                   <ContextMenuContent className="w-64">
@@ -1002,7 +1134,7 @@ export const Player = () => {
                   </ContextMenuContent>
                 </ContextMenu>
               ) : (
-                <div className="relative min-h-17 min-w-17 overflow-hidden rounded-lg shadow-lg">
+                <div className="relative h-14 w-14 min-w-14 overflow-hidden rounded-lg shadow-lg shrink-0">
                   <Image
                     alt="Album Cover"
                     src="/coverArt.png"
@@ -1013,31 +1145,32 @@ export const Player = () => {
                 </div>
               )}
 
-              <div className="w-full">
+              <div className="overflow-hidden min-w-0">
                 <p className="truncate text-sm font-medium">
-                  {song ? song.name : "Echoes of Emptiness"}
+                  {song ? song.name : "Select a Song to Play"}
                 </p>
                 <Link
                   href={
                     song ? `/artists/${encodeURIComponent(song.artist)}` : "#"
                   }
                 >
-                  <p className="cursor-pointer truncate opacity-50 hover:underline hover:opacity-80">
-                    {song ? song.artist : "The Void Ensemble"}
+                  <p className="cursor-pointer truncate opacity-50 hover:underline hover:opacity-80 text-xs">
+                    {song ? song.artist : "MusiCurse Audiophile"}
                   </p>
                 </Link>
               </div>
             </div>
 
-            <div className="absolute right-0 left-0 mx-auto flex h-full w-2/4 flex-col items-center justify-between gap-4">
-              <div className="flex h-full w-full items-center justify-center gap-8">
+            {/* Center Playback Controls & Scrubber */}
+            <div className="flex-1 flex flex-col items-center justify-between h-full max-w-xl min-w-0 px-2">
+              <div className="flex items-center justify-center gap-4 lg:gap-6">
                 {metadata?.format?.lossless && (
                   <div className="flex">
                     <Tooltip delayDuration={0}>
                       <TooltipTrigger>
                         <IconRipple
                           stroke={2}
-                          className="w-3.5 cursor-pointer"
+                          className="w-3.5 cursor-pointer text-cyan-400"
                         />
                       </TooltipTrigger>
                       <TooltipContent side="left" sideOffset={25}>
@@ -1050,23 +1183,23 @@ export const Player = () => {
                 <Button
                   variant="ghost"
                   onClick={toggleShuffle}
-                  className="relative opacity-100!"
+                  className="relative opacity-100! p-1 h-8 w-8"
                 >
                   {!shuffle ? (
                     <IconArrowsShuffle2
                       stroke={2}
-                      size={16}
+                      size={15}
                       className="wora-transition opacity-30! hover:opacity-100!"
                     />
                   ) : (
                     <div>
-                      <IconArrowsShuffle2 stroke={2} size={16} />
-                      <div className="absolute -top-2 right-0 left-0 mx-auto h-[1.5px] w-2/3 rounded-full bg-black dark:bg-white"></div>
+                      <IconArrowsShuffle2 stroke={2} size={15} />
+                      <div className="absolute -top-1.5 right-0 left-0 mx-auto h-[1.5px] w-2/3 rounded-full bg-black dark:bg-white"></div>
                     </div>
                   )}
                 </Button>
 
-                <Button variant="ghost" onClick={previousSong}>
+                <Button variant="ghost" onClick={previousSong} className="p-1 h-8 w-8">
                   <IconPlayerSkipBack
                     stroke={2}
                     className="fill-black dark:fill-white"
@@ -1074,7 +1207,7 @@ export const Player = () => {
                   />
                 </Button>
 
-                <Button variant="ghost" onClick={handlePlayPause}>
+                <Button variant="ghost" onClick={handlePlayPause} className="p-1 h-9 w-9">
                   {!isPlaying ? (
                     <IconPlayerPlay
                       stroke={2}
@@ -1088,7 +1221,7 @@ export const Player = () => {
                   )}
                 </Button>
 
-                <Button variant="ghost" onClick={nextSong}>
+                <Button variant="ghost" onClick={nextSong} className="p-1 h-8 w-8">
                   <IconPlayerSkipForward
                     stroke={2}
                     className="h-4 w-4 fill-black dark:fill-white"
@@ -1098,7 +1231,7 @@ export const Player = () => {
                 <Button
                   variant="ghost"
                   onClick={toggleRepeat}
-                  className="relative opacity-100!"
+                  className="relative opacity-100! p-1 h-8 w-8"
                 >
                   {!repeat ? (
                     <IconRepeat
@@ -1109,106 +1242,59 @@ export const Player = () => {
                   ) : (
                     <div>
                       <IconRepeat stroke={2} size={15} />
-                      <div className="absolute -top-2 right-0 left-0 mx-auto h-[1.5px] w-2/3 rounded-full bg-black dark:bg-white"></div>
+                      <div className="absolute -top-1.5 right-0 left-0 mx-auto h-[1.5px] w-2/3 rounded-full bg-black dark:bg-white"></div>
                     </div>
                   )}
                 </Button>
 
-                {lastFmSettings.enableLastFm &&
-                  lastFmSettings.lastFmSessionKey &&
-                  lastFmStatus.lastFmActive && (
-                    <div className="absolute left-28">
-                      <Tooltip delayDuration={0}>
-                        <TooltipTrigger>
-                          <IconBrandLastfm
-                            stroke={2}
-                            size={14}
-                            className={`w-3.5 text-red-500 ${lastFmStatus.isScrobbled ? "" : lastFmStatus.isNowPlaying ? "animate-pulse" : "opacity-30"}`}
-                          />
-                        </TooltipTrigger>
-                        <TooltipContent side="left" sideOffset={25}>
-                          {lastFmStatus.error ? (
-                            <p className="text-red-500">
-                              Error: {lastFmStatus.error}
-                            </p>
-                          ) : lastFmStatus.isScrobbled ? (
-                            <p>Scrobbled to Last.fm</p>
-                          ) : lastFmStatus.isNowPlaying ? (
-                            <p>
-                              Now playing on Last.fm
-                              <br />
-                              Will scrobble at{" "}
-                              {lastFmSettings.scrobbleThreshold}%
-                            </p>
-                          ) : (
-                            <p>
-                              Will scrobble at{" "}
-                              {lastFmSettings.scrobbleThreshold}%
-                            </p>
-                          )}
-                        </TooltipContent>
-                      </Tooltip>
-                    </div>
-                  )}
-
-                <div className="flex">
-                  <Tooltip delayDuration={0}>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        className="opacity-100! flex justify-center items-center"
-                        onClick={() => toggleFavourite(song?.id)}
-                        disabled={!song}
-                      >
-                        <IconHeart
-                          stroke={2}
-                          className={`w-3.5 text-red-500 ${isFavourite ? "fill-red-500" : "fill-none"}`}
-                        />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="right" sideOffset={25}>
-                      <p>
-                        {!isFavourite
-                          ? "Add to Favorites"
-                          : "Remove from Favorites"}
-                      </p>
-                    </TooltipContent>
-                  </Tooltip>
-                </div>
+                <Button
+                  variant="ghost"
+                  className="opacity-100! p-1 h-8 w-8 flex justify-center items-center"
+                  onClick={() => toggleFavourite(song?.id)}
+                  disabled={!song}
+                >
+                  <IconHeart
+                    stroke={2}
+                    className={`w-3.5 text-red-500 ${isFavourite ? "fill-red-500" : "fill-none"}`}
+                  />
+                </Button>
               </div>
 
-              <div className="relative flex h-full w-96 items-center px-4">
-                <p className="absolute -left-8">{convertTime(seekPosition)}</p>
+              {/* Scrubber Slider */}
+              <div className="flex w-full items-center gap-2 px-2 text-[11px] font-mono opacity-60">
+                <span className="shrink-0">{convertTime(seekPosition)}</span>
                 <Slider
                   value={[seekPosition]}
                   onValueChange={handleSeek}
                   max={soundRef.current?.duration() || 0}
                   step={0.01}
+                  className="flex-1 cursor-pointer"
                 />
-                <p className="absolute -right-8">
+                <span className="shrink-0">
                   {convertTime(soundRef.current?.duration() || 0)}
-                </p>
+                </span>
               </div>
             </div>
 
-            <div className="absolute right-0 flex w-1/4 items-center justify-end gap-10">
-              <div className="flex items-center gap-4">
+            {/* Right Action Buttons & Volume Control */}
+            <div className="flex items-center justify-end gap-1 lg:gap-2 shrink-0">
+              <div className="flex items-center gap-1.5">
                 <Button
                   variant="ghost"
                   onClick={toggleMute}
-                  className="opacity-100!"
+                  className="opacity-100! p-1 h-8 w-8"
                 >
                   {!isMuted ? (
                     <IconVolume
                       stroke={2}
-                      size={17.5}
-                      className="wora-transition opacity-30! hover:opacity-100!"
+                      size={16}
+                      className="wora-transition opacity-50 hover:opacity-100"
                     />
                   ) : (
                     <IconVolumeOff
                       stroke={2}
-                      size={17.5}
-                      className="wora-transition opacity-30! hover:opacity-100!"
+                      size={16}
+                      className="wora-transition opacity-50 hover:opacity-100"
                     />
                   )}
                 </Button>
@@ -1218,22 +1304,76 @@ export const Player = () => {
                   value={[volume]}
                   max={1}
                   step={0.01}
-                  className="w-24"
+                  className="w-16 lg:w-20 cursor-pointer"
                 />
               </div>
 
-              <div className="flex items-center gap-4">
-                {lyrics ? (
-                  <Button variant="ghost" onClick={toggleLyrics}>
-                    <IconMessage stroke={2} size={15} />
-                  </Button>
-                ) : (
-                  <IconMessage
-                    className="cursor-not-allowed text-red-500 opacity-75"
-                    stroke={2}
-                    size={15}
-                  />
-                )}
+              <div className="flex items-center gap-1">
+                <TooltipProvider>
+                  <Tooltip delayDuration={0}>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        onClick={() => setSpatialModalOpen(true)}
+                        className="relative opacity-100! p-1.5 h-8 w-8 flex items-center justify-center cursor-pointer"
+                      >
+                        <Icon3dCubeSphere
+                          stroke={2}
+                          size={16}
+                          className={`transition-colors ${
+                            spatialEngine.getState().enabled
+                              ? "text-cyan-400 animate-pulse"
+                              : "opacity-40 hover:opacity-100"
+                          }`}
+                        />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">
+                      <p>MusiCurse 3D Spatial Audio</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+
+                <TooltipProvider>
+                  <Tooltip delayDuration={0}>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        onClick={toggleSideLyrics}
+                        disabled={!song}
+                        className={`p-1.5 h-8 w-8 cursor-pointer ${
+                          showSideLyrics
+                            ? "text-cyan-400 opacity-100!"
+                            : song
+                            ? "opacity-60 hover:opacity-100"
+                            : "opacity-30 cursor-not-allowed"
+                        }`}
+                      >
+                        <IconMessage stroke={2} size={15} />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">
+                      <p>Toggle Side Lyrics Panel</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+
+                <TooltipProvider>
+                  <Tooltip delayDuration={0}>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        onClick={handleExpandFullScreen}
+                        className="opacity-40 hover:opacity-100 cursor-pointer p-1.5 h-8 w-8"
+                      >
+                        <IconMaximize stroke={2} size={15} />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">
+                      <p>MusiCurse Full Screen Immersive Stage</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
 
                 <Dialog>
                   <DialogTrigger
@@ -1346,6 +1486,23 @@ export const Player = () => {
           </TooltipProvider>
         </div>
       </div>
+
+      <SpatialAudioModal
+        open={spatialModalOpen}
+        onOpenChange={setSpatialModalOpen}
+      />
+
+      <SideLyricsPanel
+        open={showSideLyrics}
+        onClose={() => setShowSideLyrics(false)}
+        onOpenFullScreen={handleExpandFullScreen}
+        song={song}
+        lyricsText={lyrics}
+        seekPosition={seekPosition}
+        duration={soundRef.current?.duration() || song?.duration || 0}
+        onSeek={(time) => handleSeek([time])}
+        isPlaying={isPlaying}
+      />
     </div>
   );
 };

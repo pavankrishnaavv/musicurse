@@ -1,6 +1,6 @@
-appId: com.wora.player
-productName: Wora
-copyright: Copyright © 2024 Aaryan Kapoor
+appId: com.musicurse.player
+productName: MusiCurse
+copyright: Copyright © 2026 Axonavis
 directories:
   output: dist
   buildResources: resources
@@ -10,18 +10,39 @@ files:
       - package.json
       - app
 publish: null
-artifactName: Wora [v${version}].${ext}
+artifactName: MusiCurse-${version}-${os}-${arch}.${ext}
+win:
+  publisherName: Axonavis
+  target:
+    - target: nsis
+      arch:
+        - x64
+        - ia32
+        - arm64
+    - target: zip
+      arch:
+        - x64
+        - ia32
+        - arm64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: MusiCurse
+  uninstallDisplayName: MusiCurse Audiophile Player
 linux:
   target:
     - AppImage
+    - deb
+    - rpm
+    - snap
   category: Audio
 mac:
   target:
     - dmg
+    - zip
   category: public.app-category.music
-win:
-  target:
-    - nsis
 fileAssociations:
   - ext: mp3
     name: MP3 Audio File

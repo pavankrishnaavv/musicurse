@@ -155,7 +155,7 @@ export default function ArtistsPage() {
   return (
     <TooltipProvider>
       <div className="relative">
-        <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm dark:bg-black/95 pb-4">
+        <div className="sticky top-0 z-20 bg-transparent backdrop-blur-md pb-4 pt-2">
           <div className="flex flex-col gap-8">
             <div className="flex flex-col">
               <div className="mt-4 text-lg leading-6 font-medium">Artists</div>

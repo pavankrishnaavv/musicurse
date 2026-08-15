@@ -97,6 +97,31 @@ html {
   overscroll-behavior: none;
 }
 
+:root {
+  --mc-primary: #00f0ff;
+  --mc-secondary: #ff007f;
+  --mc-accent-glow: rgba(0, 240, 255, 0.4);
+  --mc-bg-gradient: linear-gradient(135deg, #0a0a16 0%, #15002b 50%, #001220 100%);
+  --mc-card-bg: rgba(10, 15, 30, 0.75);
+  --mc-border: 1px solid rgba(0, 240, 255, 0.3);
+}
+
+.mc-preset-root {
+  background: var(--mc-bg-gradient) !important;
+  color: #ffffff;
+}
+
+.mc-preset-card {
+  background: var(--mc-card-bg) !important;
+  border: var(--mc-border) !important;
+  box-shadow: 0 10px 30px -10px var(--mc-accent-glow);
+}
+
+.wora-border {
+  border: var(--mc-border) !important;
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+}
+
 @keyframes music-bar {
   0%, 100% { 
     transform: scaleY(0.3);
@@ -105,3 +130,50 @@ html {
     transform: scaleY(1);
   }
 }
+
+@keyframes spatial-pulse {
+  0%, 100% {
+    box-shadow: 0 0 15px var(--mc-primary);
+  }
+  50% {
+    box-shadow: 0 0 35px var(--mc-secondary);
+  }
+}
+
+/* Performance Mode: Disable GPU-heavy Backdrop Blur Filters on Old Devices */
+[data-glass-blur="false"] *,
+[data-glass-blur="false"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-glass-blur="false"] .backdrop-blur-sm,
+[data-glass-blur="false"] .backdrop-blur-md,
+[data-glass-blur="false"] .backdrop-blur-lg,
+[data-glass-blur="false"] .backdrop-blur-xl,
+[data-glass-blur="false"] .backdrop-blur-2xl {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Mini Player Mode Layout Isolation */
+html.is-mini-mode,
+html.is-mini-mode body,
+html.is-mini-mode #__next,
+html.is-mini-mode main {
+  overflow: hidden !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
+
+html.is-mini-mode .sticky,
+html.is-mini-mode nav,
+html.is-mini-mode header,
+html.is-mini-mode [data-radix-scroll-area-viewport],
+html.is-mini-mode .wora-transition {
+  display: none !important;
+}
+

@@ -5,6 +5,7 @@ module.exports = {
   output: "export",
   distDir: process.env.NODE_ENV === "production" ? "../app" : ".next",
   trailingSlash: true,
+  devIndicators: false,
   images: {
     unoptimized: true, // Required for static export
     domains: ["lastfm.freetls.fastly.net"], // Allow Last.fm images
